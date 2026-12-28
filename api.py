@@ -426,7 +426,7 @@ def post_analyze(req: AnalyzeRequest) -> dict[str, Any]:
         if fallback and not known and espeak_left > 0:
             espeak_left -= 1
             ipa = call_espeak(token.replace("\u2019", "'"), fallback)
-            pattern, count = extract_stress_pattern(ipa) if ipa else (None, 0)
+            pattern, count = extract_stress_pattern(ipa, token, fallback) if ipa else (None, 0)
             if ipa and pattern and count:
                 entry[fallback] = _word_info(
                     ipa, pattern, fallback,

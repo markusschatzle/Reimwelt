@@ -18,7 +18,7 @@ Functions:
     clean_ipa(ipa)                    -> str
     is_vowel_at(ipa, i)               -> tuple[bool, int]
     extract_rhyme_part(ipa)           -> str | None
-    extract_stress_pattern(ipa)       -> tuple[str | None, int]
+    extract_stress_pattern(ipa, word, lang) -> tuple[str | None, int]
     classify_meter(pattern)           -> str | None
     call_espeak(word, lang)           -> str | None
     get_authoritative_ipa(kaikki_ipa, word, lang) -> tuple[str | None, str]
@@ -377,7 +377,39 @@ def normalize_rhyme_ipa(rp: str, lang: str | None = None) -> str:
     return _normalize_rhyme_ipa(rp, lang)
 
 
-def extract_stress_pattern(ipa: str) -> tuple[str | None, int]:
+# An unmarked "ɐ" after a vowel is either the r of the same syllable ("hier"
+# hiːɐ, "durch" dʊɐç) or a syllable of its own ("höher" høːɐ, "Bauer" baʊɐ).
+# After a single short vowel it is the r (except "Danaer"), after a diphthong
+# never. After a long vowel the spelling decides: vowel -> letters of two syllables.
+_RE_DE_R_AFTER_SHORT = re.compile(r"(?<![aɑeɔoøœə\u032f])([aɑɛɪɔʊʏœ])ɐ(?!\u032f)")
+_RE_DE_R_AFTER_LONG = re.compile(r"([aɑeɛioøuy])ːɐ(?!\u032f)")
+_DE_TWO_SYLLABLES = {
+    "a": "ah?er", "ɑ": "ah?er", "e": "eher|seer|äer", "ɛ": "äh?er", "i": "ieher",
+    "o": "oh?er", "ø": "öh?er", "u": "uh?er", "y": "üh?er",
+}
+
+
+# Diphthongs written as two plain vowels: "Zweier" tsvaiɐ
+_RE_DE_PLAIN_DIPHTHONG = re.compile(r"(a[iu]|ɔ[iy])(?![ː\u032f])")
+
+
+def _mark_german_glides(ipa: str, word: str) -> str:
+    """Mark vowels that are only the end of their syllable as non-syllabic."""
+    word = word.lower()
+
+    def after_long(m: re.Match[str]) -> str:
+        own_syllable = re.search(_DE_TWO_SYLLABLES[m[1]], word)
+        return m[0] if own_syllable else m[0] + _NON_SYLLABIC
+
+    if "aer" not in word:
+        ipa = _RE_DE_R_AFTER_SHORT.sub(rf"\1ɐ{_NON_SYLLABIC}", ipa)
+    ipa = _RE_DE_R_AFTER_LONG.sub(after_long, ipa)
+    return _RE_DE_PLAIN_DIPHTHONG.sub(rf"\1{_NON_SYLLABIC}", ipa)
+
+
+def extract_stress_pattern(
+    ipa: str, word: str | None = None, lang: str | None = None,
+) -> tuple[str | None, int]:
     """
     Build a syllable-level stress pattern string and count syllables.
 
@@ -391,6 +423,9 @@ def extract_stress_pattern(ipa: str) -> tuple[str | None, int]:
     ----------
     ipa:
         Raw or cleaned IPA string.
+    word, lang:
+        Spelling and language. German needs both to tell the one syllable of
+        "hier" from the two of "höher".
 
     Returns
     -------
@@ -399,6 +434,8 @@ def extract_stress_pattern(ipa: str) -> tuple[str | None, int]:
     Returns (None, 0) if no vowel nuclei are found.
     """
     ipa = clean_ipa(ipa)
+    if word and lang == "de":
+        ipa = _mark_german_glides(ipa, word)
     pattern: list[str] = []
     pending_stress = "0"
     i = 0
@@ -552,6 +589,11 @@ IPA_CORRECTIONS = {
     ("Major", "de"): "/maˈjoːɐ̯/",
     ("Tenor", "de"): "/teˈnoːɐ̯/",
     ("Heldentenor", "de"): "/ˈhɛldn̩teˌnoːɐ̯/",
+    ("Hier", "de"): "/ˈhiːɐ̯/",
+    # The source leaves out the last syllable
+    ("beschleunigen", "de"): "/bəˈʃlɔʏ̯nɪɡn̩/",
+    ("Beschleunigen", "de"): "/bəˈʃlɔʏ̯nɪɡn̩/",
+    ("bestreuen", "de"): "/bəˈʃtʁɔʏ̯ən/",
 }
 
 # eSpeak reads these with a short u, like "Bruch".

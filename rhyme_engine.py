@@ -1565,7 +1565,7 @@ def _recompute_phonetics_in_txn(
         New IPA value whose derivatives should be recomputed.
     """
     rhyme_part = extract_rhyme_part(ipa, lang)
-    raw_pattern, syl_count = extract_stress_pattern(ipa)
+    raw_pattern, syl_count = extract_stress_pattern(ipa, word, lang)
     meter = classify_meter(raw_pattern)
 
     cur.execute(
@@ -1673,7 +1673,7 @@ def reprocess_ipa(
                 new_source = "espeak"
 
             new_rhyme = extract_rhyme_part(new_ipa, lang) if new_ipa else None
-            new_pattern, new_syl = extract_stress_pattern(new_ipa) if new_ipa else (None, 0)
+            new_pattern, new_syl = extract_stress_pattern(new_ipa, word, lang) if new_ipa else (None, 0)
             new_meter = classify_meter(new_pattern)
 
             with conn.cursor() as cur:

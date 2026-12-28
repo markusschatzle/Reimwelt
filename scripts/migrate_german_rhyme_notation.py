@@ -7,7 +7,8 @@ both to one notation; this brings the stored rows in line.
 
 Also repairs rows whose ipa is eSpeak's help text (words starting with "-") and
 the stress of rows that hold several transcriptions in one field, and applies
-the corrections in phonetics.correct_ipa().
+the corrections in phonetics.correct_ipa(), and the syllable count of words whose
+r was counted as a syllable ("hier", "durch").
 
 Dry run by default. Old values are kept in the table words_rhyme_backup.
 
@@ -55,8 +56,12 @@ def changed_rows(conn):
                 continue
         corrected = correct_ipa(ipa, word, "de") != ipa
         ipa = correct_ipa(ipa, word, "de")
-        if broken or corrected or _FIRST_TRANSCRIPTION.match(ipa.strip()):
-            stress, count = extract_stress_pattern(ipa)
+        counted = extract_stress_pattern(ipa, word, "de")
+        if (
+            broken or corrected or _FIRST_TRANSCRIPTION.match(ipa.strip())
+            or counted != extract_stress_pattern(ipa)  # "hier", "durch": one syllable
+        ):
+            stress, count = counted
             syllables, meter = count or None, classify_meter(stress)
         new = (ipa, extract_rhyme_part(ipa, "de"), stress, meter, syllables)
         if new != tuple(old):

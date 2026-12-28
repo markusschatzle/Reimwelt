@@ -19,7 +19,7 @@ export async function serverFetchWordDetail(word, lang) {
 
 export async function serverSearchRhymes(params) {
   // Raise v when the response changes, so week-old cached answers are not reused.
-  const res = await fetch(`${BASE}/api/rhymes?v=13`, {
+  const res = await fetch(`${BASE}/api/rhymes?v=14`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(params),

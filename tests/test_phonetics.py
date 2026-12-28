@@ -2,7 +2,9 @@
 import pytest
 
 import phonetics
-from phonetics import clean_ipa, extract_rhyme_part, normalize_rhyme_ipa
+from phonetics import (
+    clean_ipa, extract_rhyme_part, extract_stress_pattern, normalize_rhyme_ipa,
+)
 
 # The same ending in the notations found in the database (Wiktionary / eSpeak).
 SAME_RHYME = [
@@ -70,3 +72,22 @@ def test_espeak_gets_words_not_options(monkeypatch):
     phonetics.call_espeak("--version", "de")
     phonetics.call_espeak.cache_clear()
     assert calls[0][-2:] == ["--", "--version"]
+
+
+@pytest.mark.parametrize("word, ipa, count", [
+    ("Hier", "/hiːɐ/", 1),
+    ("durch", "dˈʊɐç", 1),
+    ("wurden", "vˈʊɐdən", 2),
+    ("Mehrheit", "/ˈmeːɐhaɪt/", 2),
+    ("verlegen", "/fɛɐˈleːɡən/", 3),
+    ("höher", "/ˈhøːɐ/", 2),
+    ("früher", "frˈyːɜ", 2),
+    ("Fernseher", "/ˈfɛʁnzeːɐ/", 3),
+    ("Feier", "/ˈfa̯ɪɐ/", 2),
+    ("Zweier", "[ˈtsvaiɐ]", 2),
+    ("Feuerwehr", "/ˈfɔʏɐˌveːɐ/", 3),
+    ("Bodenseer", "[ˈboːdn̩ˌzeːɐ]", 4),
+    ("Danaer", "/ˈdaːnaɐ/", 3),
+])
+def test_german_r_is_not_a_syllable(word, ipa, count):
+    assert extract_stress_pattern(ipa, word, "de")[1] == count
