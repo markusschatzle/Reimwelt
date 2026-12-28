@@ -46,7 +46,7 @@ function EndungenEmptyState({ hasSearched, onExampleClick }) {
       <div className="empty-state">
         <p className="empty-state-title">Keine Wörter gefunden.</p>
         <p style={{ color: "var(--text-secondary)", fontSize: "0.9rem" }}>
-          Versuche eine andere Endung oder wähle „Auch im Wortinneren".
+          Versuche eine andere Endung oder wähle „Auch im Wortinneren“.
         </p>
       </div>
     );
@@ -61,7 +61,7 @@ function EndungenEmptyState({ hasSearched, onExampleClick }) {
           marginBottom: "16px",
         }}
       >
-        z. B. alle Wörter auf <em>-heit</em> wie „Hoheit", „Einheit" …
+        z. B. alle Wörter auf <em>-heit</em> wie „Hoheit“, „Einheit“ …
       </p>
       <div className="example-pills">
         {EXAMPLES.map((ex) => (
@@ -103,14 +103,14 @@ function EndungenResultsMeta({
   }, [open]);
 
   const SORT_OPTIONS = [
-    { value: "balanced", label: "Ausgewogen" },
-    { value: "usefulness", label: "Häufigkeit" },
-    { value: "alpha_asc", label: "A→Z" },
-    { value: "alpha_desc", label: "Z→A" },
+    { value: "balanced", label: "Ausgewogen", phrase: "ausgewogen" },
+    { value: "usefulness", label: "Häufigkeit", phrase: "nach Häufigkeit" },
+    { value: "alpha_asc", label: "A→Z", phrase: "alphabetisch A→Z" },
+    { value: "alpha_desc", label: "Z→A", phrase: "alphabetisch Z→A" },
   ];
 
-  const sortLabel =
-    SORT_OPTIONS.find((s) => s.value === sortMode)?.label || sortMode;
+  const sortEntry = SORT_OPTIONS.find((s) => s.value === sortMode);
+  const sortLabel = sortEntry?.label || sortMode;
 
   return (
     <div className="results-meta-bar">
@@ -118,10 +118,9 @@ function EndungenResultsMeta({
         <span>
           <strong>{shownCount}</strong>{" "}
           {anywhere
-            ? `Wörter mit „${suffix}" gefunden`
-            : `Wörter auf „-${suffix}" gefunden`}
+            ? `Wörter mit „${suffix}“ gefunden`
+            : `Wörter auf „-${suffix}“ gefunden`}
         </span>
-        <span>· sortiert nach {sortLabel}</span>
       </div>
 
       <div className="sort-dropdown" ref={ref}>
@@ -130,7 +129,7 @@ function EndungenResultsMeta({
           onClick={() => setOpen((v) => !v)}
           style={{ cursor: "pointer" }}
         >
-          Sortiert nach
+          Sortiert {sortEntry?.phrase}
         </span>
         <button
           className={`sort-icon-btn${open ? " open" : ""}`}

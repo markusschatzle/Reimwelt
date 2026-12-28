@@ -89,10 +89,16 @@ export default function DatenschutzPage() {
         ausschließlich zur Bearbeitung Ihrer Anfrage an unseren Server
         übertragen und nicht dauerhaft gespeichert.
       </p>
+      <p>
+        Texte, die Sie auf der Seite „Dichten“ schreiben, werden nur im lokalen
+        Speicher Ihres Browsers (localStorage) abgelegt. Um Silben und Betonung
+        zu bestimmen, werden die darin vorkommenden Wörter einzeln an unseren
+        Server übertragen und dort nicht dauerhaft gespeichert.
+      </p>
 
       <h2>Schriftarten</h2>
       <p>
-        Diese Website verwendet Web­schriftarten (Fraunces, DM Sans, Lora,
+        Diese Website verwendet Web­schriftarten (Familjen Grotesk, DM Sans, Lora,
         JetBrains Mono), die auf unserem eigenen Server bereitgestellt werden.
         Es findet keine Verbindung zu Servern von Google oder anderen Dritten
         statt; Ihre IP-Adresse wird zu diesem Zweck nicht übertragen.

@@ -62,6 +62,7 @@ URL segments are **language-specific** (see `src/routes.js`):
 | --- | --- | --- |
 | `/[lang]/[section]` | `/de/reime`, `/en/rhymes` | Interactive rhyme tool (landing) |
 | `/[lang]/[section]` | `/de/reimendung`, `/en/rhyme-ending` | Interactive endings tool |
+| `/[lang]/[section]` | `/de/dichten`, `/en/write` | Poem editor (no sub-pages) |
 | `/[lang]/[section]/[slug]` | `/de/reime/Armut`, `/en/rhymes/love` | **Word page** — unified SSR |
 | `/[lang]/[section]/[slug]` | `/de/reimendung/heit` | **Ending page** — unified SSR (orthographic suffix) |
 | `/kreuzsprache/[langpair]` | `/kreuzsprache/de-en` | Cross-language tool (landing) |
@@ -112,6 +113,33 @@ seeded interactive endings island, and per-page metadata. Empty endings 404.
 
 ---
 
+### The poem editor (`/de/dichten`)
+
+`src/views/DichtenPage.jsx` is a plain `<textarea>` under an invisible copy of its
+text (`.poem-mirror`). The copy carries the stress marks (above the syllables), the
+outline of the next verse and the gutter, so both layers must share every CSS
+property that affects line breaks.
+
+- `src/poem.js`: all analysis as pure functions (language detection, syllable
+  splitting, meter, rhyme scheme, outline, rhyme partners). No React, no network.
+- `src/poemForms.js`: the fixed forms (haiku, sonnet …). Used by the editor and by
+  `/wissenswelt/gedichtformen`. Add a form here and in that article's `VERSES`.
+- `src/components/PoemRail.jsx`: everything that isn't the poem (form, stress marks,
+  outline, language, tools) as icons at the side, on phones in a row above the text.
+- `src/components/WordPopup.jsx`: quick rhymes and synonyms below the word the mouse
+  rests on.
+- `src/components/RhymeFinder.jsx`: rhyme search with all filters and languages,
+  preset for one open spot or free. It loads all rhymes once and filters in the
+  browser. It calls
+  `/api/rhymes` with `verse: true`, which rhymes from the last stress of any kind
+  ("aufgegangen" on "-gangen").
+- `POST /api/analyze`: stress, syllables and rhyme part for a batch of words in
+  German and English. Only single words are sent, never the text.
+
+The draft (text, hand-set stress, settings) lives in `localStorage`.
+
+---
+
 ## Architecture
 
 ```
@@ -154,7 +182,7 @@ components build hrefs with `rhymePath(lang, word)` from `src/routes.js`.
 ## Adding a language
 
 1. In `src/routes.js`: add the locale to `LOCALES`, and add its segment to
-   `ROUTE_SEGMENTS` and `ENDING_SEGMENTS` (e.g. `fr: "rimes"` / `fr: "rime-fin"`).
+   `ROUTE_SEGMENTS`, `WRITE_SEGMENTS` and `ENDING_SEGMENTS` (e.g. `fr: "rimes"` / `fr: "rime-fin"`).
 2. Ensure the database has words for that language (`frequency_score`, `pos`, …).
 3. Add labels/translations in `src/constants.js` as needed; static pages
    (`wissenswelt`, legal) are German-only for now — add localized bodies when ready.

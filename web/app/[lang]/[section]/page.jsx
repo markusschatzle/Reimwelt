@@ -4,16 +4,24 @@ import {
   resolveSection,
   ROUTE_SEGMENTS,
   ENDING_SEGMENTS,
+  WRITE_SEGMENTS,
   LOCALES,
 } from "../../../src/routes.js";
 import ReimePage from "../../../src/views/ReimePage.jsx";
 import EndungenPage from "../../../src/views/EndungenPage.jsx";
+import DichtenPage from "../../../src/views/DichtenPage.jsx";
 
-// Prebuild the two tool landings (rhymes + endings) for each language.
+const SEGMENTS = {
+  rhymes: ROUTE_SEGMENTS,
+  endings: ENDING_SEGMENTS,
+  write: WRITE_SEGMENTS,
+};
+
+// Prebuild the tool landings (rhymes, endings, poem editor) for each language.
 export function generateStaticParams({ params }) {
   const lang = params?.lang;
   if (!lang || !ROUTE_SEGMENTS[lang]) return [];
-  return [{ section: ROUTE_SEGMENTS[lang] }, { section: ENDING_SEGMENTS[lang] }];
+  return Object.values(SEGMENTS).map((map) => ({ section: map[lang] }));
 }
 
 const COPY = {
@@ -39,6 +47,18 @@ const COPY = {
       description: "Find all words sharing a given ending – with rhymes and pronunciation.",
     },
   },
+  write: {
+    de: {
+      title: "Gedicht schreiben mit Silbenzähler und Reimhilfe",
+      description:
+        "Schreib Gedichte, Reime und Songtexte: Reimwelt zählt die Silben, erkennt Betonung, Versmaß und Reimschema und sucht dir das fehlende Reimwort. Mit Vorlagen für Haiku, Elfchen, Limerick und Sonett.",
+    },
+    en: {
+      title: "Write a poem with syllable counter and rhyme finder",
+      description:
+        "Write poems, rhymes and lyrics: Reimwelt counts syllables, detects stress, meter and rhyme scheme, and finds the rhyme you are missing. With templates for haiku, limerick and sonnet.",
+    },
+  },
 };
 
 export function generateMetadata({ params }) {
@@ -51,8 +71,7 @@ export function generateMetadata({ params }) {
   // languages), unlike word pages which are language-specific.
   const languages = {};
   for (const l of LOCALES) {
-    const seg =
-      resolved.type === "rhymes" ? ROUTE_SEGMENTS[l] : ENDING_SEGMENTS[l];
+    const seg = SEGMENTS[resolved.type][l];
     if (seg) languages[l] = `/${l}/${seg}`;
   }
 
@@ -71,5 +90,6 @@ export default function SectionPage({ params }) {
   if (!resolved) notFound();
 
   if (resolved.type === "rhymes") return <ReimePage lang={lang} />;
+  if (resolved.type === "write") return <DichtenPage lang={lang} />;
   return <EndungenPage lang={lang} />;
 }

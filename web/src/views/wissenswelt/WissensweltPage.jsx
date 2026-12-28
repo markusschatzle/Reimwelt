@@ -3,10 +3,6 @@
 import React from "react";
 import { Link } from "../../router.jsx";
 import { WissenToc } from "./_widgets.jsx";
-const reimIcon = "/icons/Reim.svg";
-const homographIcon = "/icons/Homograph.svg";
-const metrumIcon = "/icons/Metrum.svg";
-const ipaIcon = "/icons/IPA.svg";
 
 // Table-of-contents entries — `id` matches the matching <h2 id> below.
 const SECTIONS = [
@@ -22,10 +18,9 @@ export default function WissensweltPage() {
       <WissenToc sections={SECTIONS} />
       <div className="wissen-page">
         <header className="wissen-hero">
-          <span className="wissen-kicker">Reimwelt · Handbuch</span>
           <h1>Wissenswelt</h1>
           <p className="wissen-lead">
-            Wie Reimwelt unter der Haube tickt – und alles, was du über Reime,
+            Wie Reimwelt unter der Haube tickt, und alles, was du über Reime,
             Rhythmus und Lautschrift wissen wolltest, ohne je ein
             Phonetikseminar besucht zu haben.
           </p>
@@ -34,170 +29,164 @@ export default function WissensweltPage() {
         {/* ── Wie es funktioniert ── */}
         <h2 id="wie-es-funktioniert">Wie es funktioniert</h2>
         <p>
-          Reimwelt sucht keine Textübereinstimmungen. Stattdessen vergleicht die
-          App Wörter auf <strong>Lautebene</strong>: Für jedes Wort in der
-          Datenbank ist eine IPA-Transkription hinterlegt. Aus dieser wird der{" "}
-          <strong>Reimteil</strong> extrahiert – also alles ab dem letzten
-          betonten Vokal bis zum Wortende.
+          Reimwelt vergleicht Wörter nach ihrem <strong>Klang</strong>. Zu jedem
+          Wort in der Datenbank gehört eine IPA-Transkription. Daraus nimmt die
+          App den <strong>Reimteil</strong>, also alles ab dem letzten betonten
+          Vokal bis zum Wortende.
         </p>
         <p>
-          Anschließend berechnet die Engine einen{" "}
-          <strong>Reimreinheitsgrad</strong> (0–1) zwischen zwei Wörtern, indem
-          sie die Lautdistanz ihrer Reimteile misst. Ein Wert von 1,0 bedeutet
-          perfekten Gleichklang, niedrigere Werte erlauben auch ähnliche, aber
-          nicht identische Laute – was besonders für sprachübergreifende Reime
-          wichtig ist.
+          Dann misst sie, wie weit die Laute zweier Reimteile auseinanderliegen.
+          Das Ergebnis ist ein <strong>Reimreinheitsgrad</strong> zwischen 0 und
+          1. Bei 1,0 klingen die Reimteile gleich, bei niedrigeren Werten nur
+          ähnlich. Für Reime zwischen zwei Sprachen sind gerade die ähnlichen
+          wichtig.
         </p>
         <p>
-          Die Ergebnisse werden nach vier Kriterien sortierbar gemacht:
-          alphabetisch, nach Reimreinheit, nach Wortfrequenz (Wie gebräuchlich
-          ein Wort ist) oder nach einer ausgewogenen Kombination beider Werte.
+          Du kannst die Ergebnisse alphabetisch, nach Reimreinheit oder nach
+          Häufigkeit sortieren. „Ausgewogen“ verrechnet Reinheit und Häufigkeit
+          miteinander.
         </p>
 
         {/* ── Die Daten ── */}
         <h2 id="die-daten">Die Daten</h2>
         <p>
           Die Datenbank enthält mehrere hunderttausend Wörter aus Deutsch und
-          Englisch. Die Einbindung von weiteren Sprachen ist geplant. Die
-          Grundlage bildet <strong>Wiktionary</strong> – ein freies
-          kollaboratives Wörterbuch – ergänzt um Frequenzdaten aus Textkorpora
-          (Untertitel, Webtext) und Informationen zu Wortform, Flexion und
-          Wortart.
+          Englisch. Weitere Sprachen sind geplant. Wörter, Wortarten und
+          Flexionsformen stammen aus <strong>Wiktionary</strong>, dem freien
+          Wörterbuch. Die Angaben zur Häufigkeit kommen aus Textsammlungen wie
+          Untertiteln und Webseiten.
         </p>
         <p>
-          Die IPA-Transkriptionen stammen aus zwei Quellen: Wo Wiktionary eine
-          manuell eingetragene Aussprache enthält, wird diese verwendet. Für
-          Wörter ohne Eintrag generiert das Open-Source-Tool{" "}
-          <strong>espeak-ng</strong> automatisch eine IPA-Schreibung. Diese
-          automatisch erzeugten Transkriptionen sind in der Regel gut, können
-          aber bei seltenen, fremdsprachigen oder unregelmäßigen Wörtern ungenau
-          sein.
+          Viele deutsche Synonyme kommen von{" "}
+          <a
+            href="https://www.openthesaurus.de"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            OpenThesaurus
+          </a>
+          , einem freien Wörterbuch, an dem jeder mitschreiben kann.
+        </p>
+        <p>
+          Steht in Wiktionary eine Aussprache, übernimmt Reimwelt sie. Fehlt
+          sie, erzeugt das Open-Source-Programm <strong>espeak-ng</strong> eine
+          IPA-Schreibung. Das klappt meistens gut, bei seltenen, fremdsprachigen
+          oder unregelmäßigen Wörtern aber nicht immer.
         </p>
 
         {/* ── Was Reimwelt kann ── */}
         <h2 id="was-reimwelt-kann">Was Reimwelt kann</h2>
         <ul>
           <li>
-            <strong>Sprachübergreifende Reime</strong> – z. B. deutsches Wort
-            mit englischem Pendant
+            Reime über Sprachgrenzen hinweg finden, zum Beispiel englische
+            Wörter, die auf ein deutsches reimen
           </li>
           <li>
-            <strong>Filterung nach Silbenzahl</strong>, Wortart (Nomen, Verb,
-            Adjektiv …) und Metrum (Jambus, Trochäus …)
+            Nach Silbenzahl, Wortart (Nomen, Verb, Adjektiv …) und Metrum
+            (Jambus, Trochäus …) filtern
+          </li>
+
+          <li>
+            Zu jedem Wort IPA, Betonungsmuster, Flexionsformen und Synonyme
+            anzeigen
           </li>
           <li>
-            <strong>Vier Sortiermodi</strong>: Ausgewogen, Reimreinheit,
-            Häufigkeit und alphabetisch
+            Alle Wörter mit einer bestimmten Endung auflisten, etwa{" "}
+            <em>-heit</em> oder <em>-ung</em>
           </li>
           <li>
-            <strong>Wortdetails</strong> auf Knopfdruck: IPA, Betonungsmuster,
-            Flexionsformen, Synonyme
-          </li>
-          <li>
-            <strong>Endungssuche</strong> – alle Wörter auf <em>-heit</em>,{" "}
-            <em>-ung</em> usw. finden
+            Dir beim <Link to="/dichten">Dichten</Link> Silben und Betonung
+            zeigen und das fehlende Reimwort suchen
           </li>
         </ul>
 
         {/* ── Grenzen & Schwächen ── */}
         <h2 id="grenzen">Grenzen &amp; Schwächen</h2>
         <p>
-          Reimwelt ist ein Werkzeug, kein Orakel. Es gibt einige strukturelle
-          Einschränkungen, die du kennen solltest:
+          Manche Treffer werden dich wundern. Meistens steckt eine dieser vier
+          Ursachen dahinter.
         </p>
 
         <h3>Homographe</h3>
         <p>
           Manche deutschen Wörter werden je nach Bedeutung unterschiedlich
-          betont und ausgesprochen – zum Beispiel <em>„modern"</em> als Adjektiv
-          [moˈdɛʁn] vs. als Verb [ˈmoːdɐn] (modern = verrotten). Die Datenbank
-          kann nur <em>eine</em> Aussprache pro Wort speichern; die andere geht
-          verloren.
+          betont und ausgesprochen: <em>„modern“</em> ist als Adjektiv
+          [moˈdɛʁn], als Verb (verrotten) aber [ˈmoːdɐn]. Die Datenbank kann nur{" "}
+          <em>eine</em> Aussprache pro Wort speichern; die andere geht verloren.
         </p>
 
         <h3>IPA-Ungenauigkeiten</h3>
         <p>
-          Automatisch erzeugte Transkriptionen sind nicht perfekt. Bei
-          Fremdwörtern, Eigennamen oder seltenen Wörtern kann die IPA-Schreibung
-          von der tatsächlichen Aussprache abweichen, was zu falschen Treffern
-          oder fehlenden Reimen führt.
+          Bei Fremdwörtern, Eigennamen und seltenen Wörtern liegt die
+          automatische Transkription manchmal daneben. Dann tauchen falsche
+          Treffer auf, oder passende Reime fehlen.
         </p>
 
         <h3>Fehlende Frequenzdaten</h3>
         <p>
-          Für sehr seltene, veraltete oder stark fachsprachliche Wörter fehlen
-          verlässliche Häufigkeitswerte. Solche Wörter erhalten einen
-          Standardwert und können im Sortiermodus „Häufigkeit" nach unten
-          rutschen.
+          Für sehr seltene, veraltete oder fachsprachliche Wörter gibt es keine
+          verlässlichen Häufigkeitswerte. Sie bekommen einen Standardwert und
+          rutschen bei der Sortierung nach Häufigkeit oft nach unten.
         </p>
 
-        <h3>Keine semantische Ebene</h3>
+        <h3>Reimwelt kennt keine Bedeutungen</h3>
         <p>
-          Reimwelt ist Phonetiker, nicht Poet: Es weiß, wie Wörter klingen, aber
-          nicht, was sie bedeuten. <em>„schön"</em> und <em>„Gestöhn"</em>{" "}
-          reimen sich lautlich einwandfrei – ob das inhaltlich eine gute Idee
-          ist, liegt ganz allein bei dir.
+          Reimwelt weiß, wie Wörter klingen, aber nicht, was sie bedeuten.{" "}
+          <em>„schön“</em> und <em>„Gestöhn“</em> reimen sich einwandfrei. Ob
+          das inhaltlich eine gute Idee ist, liegt ganz allein bei dir.
         </p>
 
         <div className="wissen-callout">
           <p>
-            <strong>Tipp:</strong> Stößt du auf einen offensichtlichen
-            IPA-Fehler oder ein fehlendes Reim-Paar? Homographe und
-            Transkriptionsfehler sind die häufigsten Ursachen. Die{" "}
-            <Link to="/wissenswelt/homographe">Homographe-Seite</Link> erklärt
-            das Problem ausführlicher.
+            Dir fehlt ein Reim, der eigentlich da sein müsste? Oft ist das Wort
+            ein Homograph. Was du dann tun kannst, steht auf der{" "}
+            <Link to="/wissenswelt/homographe">Homographe-Seite</Link>.
           </p>
         </div>
 
         {/* ── Karten ── */}
         <div className="wissen-section-divider">
-          <span className="wissen-section-divider-label">
-            Tiefer eintauchen
-          </span>
+          <span className="wissen-section-divider-label">Weiterlesen</span>
         </div>
 
         <div className="wissen-cards-grid">
           <Link to="/wissenswelt/reimen" className="wissen-card">
-            <span className="wissen-card-icon" aria-hidden="true">
-              <img src={reimIcon} alt="" />
-            </span>
             <span className="wissen-card-title">Was ist ein Reim?</span>
             <span className="wissen-card-desc">
-              Von reinen und unreinen Reimen über Reimschemata bis zu den
-              Grundlagen des Gleichklangs.
+              Reine, unreine und rührende Reime, dazu Paarreim, Kreuzreim und
+              umarmender Reim.
             </span>
           </Link>
 
           <Link to="/wissenswelt/homographe" className="wissen-card">
-            <span className="wissen-card-icon" aria-hidden="true">
-              <img src={homographIcon} alt="" />
-            </span>
             <span className="wissen-card-title">Homographe</span>
             <span className="wissen-card-desc">
-              Gleiche Schreibung, verschiedene Aussprache – wie solche Wörter
-              die Reimsuche beeinflussen.
+              Gleich geschrieben, verschieden ausgesprochen, und was das mit
+              deinen Suchergebnissen macht.
             </span>
           </Link>
 
           <Link to="/wissenswelt/metrum" className="wissen-card">
-            <span className="wissen-card-icon" aria-hidden="true">
-              <img src={metrumIcon} alt="" style={{ height: "1.1rem" }} />
-            </span>
             <span className="wissen-card-title">Metrum &amp; Rhythmus</span>
             <span className="wissen-card-desc">
-              Jambus, Trochäus, Daktylus – die Versfüße der deutschen Dichtung,
-              visuell erklärt.
+              Jambus, Trochäus, Daktylus und Anapäst, Silbe für Silbe an echten
+              Versen gezeigt.
+            </span>
+          </Link>
+
+          <Link to="/wissenswelt/gedichtformen" className="wissen-card">
+            <span className="wissen-card-title">Gedichtformen</span>
+            <span className="wissen-card-desc">
+              Haiku, Elfchen, Limerick, Sonett und drei weitere Formen, mit
+              Beispielen und Vorlagen zum Losschreiben.
             </span>
           </Link>
 
           <Link to="/wissenswelt/ipa" className="wissen-card">
-            <span className="wissen-card-icon" aria-hidden="true">
-              <img src={ipaIcon} alt="" />
-            </span>
-            <span className="wissen-card-title">IPA – Lautschrift</span>
+            <span className="wissen-card-title">IPA-Lautschrift</span>
             <span className="wissen-card-desc">
-              Was bedeuten die Zeichen in Reimwelt? Eine Einführung ins
-              Internationale Phonetische Alphabet.
+              Was ʃ, ŋ und ə bedeuten und wie du die Lautschrift in Reimwelt
+              liest.
             </span>
           </Link>
         </div>

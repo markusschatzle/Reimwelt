@@ -68,14 +68,15 @@ function IconInfo() {
   );
 }
 
-function HighlightRhyme({ word }) {
-  return <span className="chip-word">{word}</span>;
+// `lang` lets the browser hyphenate long words by the rules of their language.
+function HighlightRhyme({ word, lang }) {
+  return <span className="chip-word" lang={lang}>{word}</span>;
 }
 
-export default function WordChip({ result, onDetailClick, index }) {
-  // Cap the stagger so result pages with hundreds of words don't take many
-  // seconds to fully appear (the last chip lands at ~600ms, not index*30ms).
-  const delay = `${Math.min(index, 100) * 30}ms`;
+// With `onInsert` (poem editor) a click on the word puts it into the text.
+export default function WordChip({ result, onDetailClick, index, onInsert, note }) {
+  // Cap the stagger at 0.2 s, so that long lists are readable at once.
+  const delay = `${Math.min(index, 10) * 20}ms`;
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const ref = useRef(null);
@@ -114,6 +115,28 @@ export default function WordChip({ result, onDetailClick, index }) {
     setOpen(false);
   }
 
+  if (onInsert) {
+    return (
+      <div className="word-chip word-chip--insert" style={{ "--chip-delay": delay }}>
+        <button type="button" className="chip-insert" onClick={() => onInsert(result)} title="Einsetzen">
+          <span className="chip-word" lang={result.language}>{result.word}</span>
+          {note && <span className="chip-note">{note}</span>}
+        </button>
+        {onDetailClick && (
+          <button
+            type="button"
+            className="chip-icon-btn chip-details"
+            onClick={handleDetail}
+            title="Details"
+            aria-label={`Details zu „${result.word}“`}
+          >
+            <IconInfo />
+          </button>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div
       ref={ref}
@@ -121,7 +144,8 @@ export default function WordChip({ result, onDetailClick, index }) {
       style={{ "--chip-delay": delay }}
       onClick={() => setOpen((v) => !v)}
     >
-      <HighlightRhyme word={result.word} rhymePart={result.rhyme_part} />
+      <HighlightRhyme word={result.word} lang={result.language} />
+      {note && <span className="chip-note">{note}</span>}
       <div className="chip-icons">
         <button
           className={`chip-icon-btn chip-copy-btn${copied ? " is-copied" : ""}`}
@@ -133,13 +157,15 @@ export default function WordChip({ result, onDetailClick, index }) {
             <IconCheck />
           </span>
         </button>
-        <button
-          className="chip-icon-btn"
-          onClick={handleDetail}
-          title="Details"
-        >
-          <IconInfo />
-        </button>
+        {onDetailClick && (
+          <button
+            className="chip-icon-btn"
+            onClick={handleDetail}
+            title="Details"
+          >
+            <IconInfo />
+          </button>
+        )}
       </div>
     </div>
   );

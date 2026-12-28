@@ -2,6 +2,7 @@ import {
   LOCALES,
   ROUTE_SEGMENTS,
   ENDING_SEGMENTS,
+  WRITE_SEGMENTS,
   DEFAULT_LOCALE,
 } from "./routes.js";
 
@@ -14,7 +15,8 @@ export function localizeHref(lang, to) {
   const L = lang || DEFAULT_LOCALE;
   if (typeof to !== "string" || !to.startsWith("/")) return to;
 
-  const [path, hash] = to.split("#");
+  const [pathAndQuery, hash] = to.split("#");
+  const [path, query] = pathAndQuery.split("?");
   const parts = path.split("/").filter(Boolean);
 
   if (parts.length === 0) return `/${L}/${ROUTE_SEGMENTS[L]}`;
@@ -23,8 +25,10 @@ export function localizeHref(lang, to) {
   let first = parts[0];
   if (first === "reime") first = ROUTE_SEGMENTS[L];
   else if (first === "endungen") first = ENDING_SEGMENTS[L];
+  else if (first === "dichten") first = WRITE_SEGMENTS[L];
   // "wissenswelt", "impressum", "datenschutz" keep their segment.
 
-  const out = "/" + [L, first, ...parts.slice(1)].join("/");
+  const out =
+    "/" + [L, first, ...parts.slice(1)].join("/") + (query ? `?${query}` : "");
   return hash ? `${out}#${hash}` : out;
 }

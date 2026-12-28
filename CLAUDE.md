@@ -20,6 +20,10 @@ uvicorn api:app --reload --port 8000
 python cli.py rhymes "Zeit" --source de --target de --sort balanced
 python cli.py rhymes "Haus" --source de --target de,en
 
+# Tests (test_rhymes.py runs against the local DB)
+pip install -r requirements-dev.txt
+python -m pytest -n 4 tests
+
 # ETL: import/re-import linguistic data
 python etl.py --input data/raw-wiktextract-data.jsonl.gz --db $env:DATABASE_URL --languages de en fr
 ```
@@ -43,16 +47,18 @@ npm run start    # Production server → http://localhost:3000
 ## Architecture
 
 ### Backend (`/`)
-- **[api.py](api.py)** — FastAPI app. Three routes: `POST /api/rhymes`, `GET /api/word/{word}`, `POST /api/endings`. Lazy-imports `rhyme_engine` on first request.
+- **[api.py](api.py)** — FastAPI app. Main routes: `POST /api/rhymes`, `GET /api/word/{word}`, `POST /api/endings`, `POST /api/analyze` (batch syllables/stress for the poem editor). Lazy-imports `rhyme_engine` on first request.
 - **[rhyme_engine.py](rhyme_engine.py)** — Core logic. Maintains a `ThreadedConnectionPool` (1–10 connections). `find_rhymes()` looks up the input word's IPA, extracts the rhyme part, queries DB for phonetically similar words, scores them via `PHONEME_FEATURES` articulatory distance, deduplicates, and sorts.
 - **[phonetics.py](phonetics.py)** — IPA utilities: `extract_rhyme_part()`, `extract_stress_pattern()`, `classify_meter()`, optional eSpeak-ng wrapper (`call_espeak()`) for stress recovery in German/English. eSpeak is an optional system dependency.
 - **[etl.py](etl.py)** — One-time/refresh import: reads gzipped Kaikki/Wiktextract JSONL, calls phonetics module, scores frequency via `wordfreq`, batch-inserts to PostgreSQL.
 - **[cli.py](cli.py)** — Rich terminal UI for rhyme search (wraps `rhyme_engine` directly).
+- **[thesaurus.py](thesaurus.py)** — German synonyms from OpenThesaurus (own `thesaurus` table, filled by `scripts/import_openthesaurus.py`, safe to re-run). The licence requires naming and linking openthesaurus.de wherever they are shown (`ThesaurusCredit.jsx`).
+- **[meanings.py](meanings.py)** — German meanings from the German Wiktionary (own `meanings_de` table, filled by `scripts/import_dewiktionary.py`, safe to re-run). CC BY-SA: name and link the source wherever they are shown. `words.definitions` is English.
 - **[scripts/](scripts/)** — one-time data-pipeline helpers (`fix_*`, `migrate_*`, `backfill_*`) already applied to the DB; not part of the running application.
 
 ### Frontend (`web/` — Next.js App Router)
 The interactive rhyme tool plus programmatic-SEO pages (word, ending, and cross-language). Full structure, URL patterns, and "how to add a language" live in **[web/README.md](web/README.md)**. Key bits:
-- **`web/src/views/`** — page bodies: `ReimePage.jsx` (the search island, reused by the landing and the SSR word/cross pages), `EndungenPage.jsx`, `wissenswelt/`.
+- **`web/src/views/`** — page bodies: `ReimePage.jsx` (the search island, reused by the landing and the SSR word/cross pages), `EndungenPage.jsx`, `DichtenPage.jsx` (poem editor; its analysis lives in `web/src/poem.js`), `wissenswelt/`.
 - **`web/src/components/`** — UI components (`"use client"`): `SearchBar`, `FilterBar`, `WordChip`, `WordDetailPanel`, `RelatedWords`, `Breadcrumbs`, `Header`, `Footer`, …
 - **`web/src/api.js`** (client `fetch`) vs **`web/src/server-api.js`** (server-side SSR/SSG/ISR fetching).
 - **`web/src/{utils,constants,routes}.js`** — shared ranking/dedup (`sortResults`, `deduplicateResults`, `wordFormPenalty`, `freqNorm`), labels, and the localized route map (edit `routes.js` to add a language).
@@ -73,6 +79,8 @@ DEFAULT_SORT_MODE=balanced # optional
 ## Key Design Decisions
 
 - **Rhyme matching is phoneme-distance based**, not string-suffix based. `PHONEME_FEATURES` in `rhyme_engine.py` encodes articulatory features (manner, place, voicing) for every IPA symbol. This enables cross-language rhymes (e.g., German ↔ English).
+- **Pure rhymes are never mixed with others.** `find_rhymes()` returns `results` (pure), `endings` (same last syllable, stressed elsewhere, "Diktator" for "Tor"), `compounds` of the search word ("Unglück" for "Glück") and `near` (other sounds, "Blick"); the UI shows them in this order, each in its own list (`RhymeGroup.jsx`). Which sounds count as near is the table in `near_rhymes.py`. Other compounds rhyme on their last word ("Frühstück" on "Glück"): the data marks that second stress only sometimes, so `_compound_head()` finds it by spelling and sound.
+- **German IPA has one notation.** Wiktionary and eSpeak write the same sounds differently; `_DE_RHYME_RULES` in `phonetics.py` unifies them, and `correct_ipa()` replaces transcriptions known to be wrong. After changing either, run `scripts/migrate_german_rhyme_notation.py` (dry run by default) on every database.
 - **Scoring uses two modes:** "purity" (85% phoneme quality + 15% frequency) vs "usefulness" (15% + 85%). `sortMode` is passed through from the frontend filter.
 - **Deduplication runs on the frontend** in `web/src/utils.js`—`deduplicateResults()` keeps one canonical form per lemma (prefers uppercase initials, avoids ß forms). The backend returns all variants.
 - **eSpeak is optional.** If not installed, stress and meter fields may be null; the UI handles this gracefully.

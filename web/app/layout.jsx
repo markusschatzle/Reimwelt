@@ -13,7 +13,9 @@ export const metadata = {
   description:
     "Reimwelt ist deine kostenlose Reimmaschine und dein Reimlexikon: phonetisch passende Reime auf deutsche und englische Wörter – mit Lautschrift, Metrum und Häufigkeit.",
   icons: [
-    { rel: "icon", url: "/icons/Logo.png", type: "image/png" },
+    { rel: "icon", url: "/icons/site-icon.svg", type: "image/svg+xml" },
+    { rel: "icon", url: "/icons/site-icon-192.png", type: "image/png", sizes: "192x192" },
+    { rel: "apple-touch-icon", url: "/icons/site-icon-180.png", sizes: "180x180" },
   ],
   // Default social-share metadata; pages that set their own openGraph re-include
   // OG_IMAGE so the preview image is present everywhere.
@@ -44,8 +46,7 @@ export default function RootLayout({ children }) {
           on slow mobile that costs 600-700ms per font.
         */}
         <link rel="preload" as="font" type="font/woff2" href="/fonts/dmsans-normal-latin.woff2" crossOrigin="anonymous" />
-        <link rel="preload" as="font" type="font/woff2" href="/fonts/fraunces-normal-latin.woff2" crossOrigin="anonymous" />
-        <link rel="preload" as="font" type="font/woff2" href="/fonts/fraunces-italic-400-latin.woff2" crossOrigin="anonymous" />
+        <link rel="preload" as="font" type="font/woff2" href="/fonts/familjengrotesk-normal-latin.woff2" crossOrigin="anonymous" />
         <link rel="preload" as="font" type="font/woff2" href="/fonts/jetbrainsmono-normal-400-latin.woff2" crossOrigin="anonymous" />
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         {/*

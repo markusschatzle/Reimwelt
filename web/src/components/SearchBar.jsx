@@ -41,7 +41,21 @@ export default function SearchBar({
         )}
       </div>
       <button className="search-btn" type="submit">
-        {buttonLabel}
+        <svg
+          className="search-btn-icon"
+          width="20"
+          height="20"
+          viewBox="0 0 20 20"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          aria-hidden="true"
+        >
+          <circle cx="9" cy="9" r="5.5" />
+          <path d="M13.2 13.2 17 17" />
+        </svg>
+        <span className="search-btn-label">{buttonLabel}</span>
       </button>
     </form>
   );

@@ -76,20 +76,12 @@ export default function ResultsMeta({
     <div className="results-meta-bar">
       <div className="results-meta-text">
         <span>
-          <strong>{shownCount}</strong> Reime gefunden für „{queryMeta.word}"
+          <strong>{shownCount || "Keine"}</strong>{" "}
+          {shownCount === 1 ? "reiner Reim" : shownCount ? "reine Reime" : "reinen Reime"} auf „{queryMeta.word}“
         </span>
         {queryMeta.rhyme_part && (
           <span className="rhyme-part-badge">{queryMeta.rhyme_part}</span>
         )}
-        <span>
-          · sortiert nach {sortLabel}
-          {sortDir && (
-            <>
-              {" "}
-              <SortArrow dir={sortDir} />
-            </>
-          )}
-        </span>
       </div>
 
       <div className="sort-dropdown" ref={ref}>
@@ -98,7 +90,8 @@ export default function ResultsMeta({
           onClick={() => setOpen((v) => !v)}
           style={{ cursor: "pointer" }}
         >
-          Sortiert nach
+          Sortiert {sortEntry?.phrase}
+          {sortDir && <SortArrow dir={sortDir} />}
         </span>
         <button
           className={`sort-icon-btn${open ? " open" : ""}`}

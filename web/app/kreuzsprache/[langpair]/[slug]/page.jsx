@@ -67,7 +67,9 @@ export async function generateMetadata({ params }) {
   // No cross-language rhymes → still render the page (graceful empty state),
   // but keep it out of the index.
   const data = await getCross(word, pair.src, pair.tgt).catch(() => null);
-  const hasResults = (data?.results || []).some((r) => r.language === pair.tgt);
+  const hasResults = [...(data?.results || []), ...(data?.near || [])].some(
+    (r) => r.language === pair.tgt,
+  );
   const description = crossDescription(pair.src, pair.tgt, word);
   return {
     title,
@@ -89,6 +91,8 @@ export default async function CrossWordPage({ params }) {
   const data = await getCross(word, pair.src, pair.tgt);
   // Keep only target-language rhymes (drops the source word if echoed back).
   const results = (data.results || []).filter((r) => r.language === pair.tgt);
+  const endings = (data.endings || []).filter((r) => r.language === pair.tgt);
+  const near = (data.near || []).filter((r) => r.language === pair.tgt);
   // No notFound() on empty — the search island below renders the normal
   // "Keine Reime gefunden" empty state (the page is noindex'd via metadata).
   const hasResults = results.length > 0;
@@ -138,10 +142,13 @@ export default async function CrossWordPage({ params }) {
         langLocked={false}
         initialWord={word}
         initialResults={results}
+        initialNear={near}
+        initialEndings={endings}
         initialQueryMeta={data.query}
         initialMeta={data.meta}
         initialRelated={{
           synonyms: toWordList(detail.synonyms, 12),
+          credit: detail.uses_openthesaurus,
           antonyms: toWordList(detail.antonyms, 12),
         }}
         navigateOnSearch={crossPath(pair.src, pair.tgt)}

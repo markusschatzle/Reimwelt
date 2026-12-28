@@ -93,7 +93,7 @@ export async function generateMetadata({ params }) {
   const { lang, section } = params;
   if (!isLocale(lang)) return {};
   const resolved = resolveSection(lang, section);
-  if (!resolved) return {};
+  if (!resolved || resolved.type === "write") return {};
   const word = safeDecode(params.slug);
 
   if (resolved.type === "rhymes") {
@@ -139,7 +139,7 @@ export default async function DetailPage({ params }) {
   const { lang, section } = params;
   if (!isLocale(lang)) notFound();
   const resolved = resolveSection(lang, section);
-  if (!resolved) notFound();
+  if (!resolved || resolved.type === "write") notFound(); // the editor has no sub-pages
   const word = safeDecode(params.slug);
 
   // --- Ending page: unified SSR (orthographic suffix) ---
@@ -272,9 +272,12 @@ export default async function DetailPage({ params }) {
         lang={lang}
         initialWord={word}
         initialResults={results}
+        initialCompounds={rhymeData.compounds || []}
+        initialNear={rhymeData.near || []}
+        initialEndings={rhymeData.endings || []}
         initialQueryMeta={rhymeData.query}
         initialMeta={rhymeData.meta}
-        initialRelated={{ synonyms, antonyms }}
+        initialRelated={{ synonyms, antonyms, credit: detail.uses_openthesaurus }}
         navigateOnSearch={rhymePath(lang)}
       />
 

@@ -87,13 +87,19 @@ export function wordFormPenalty(result) {
   return 1.0;
 }
 
+// Sort key for alphabetical order: skips leading dashes, apostrophes etc.,
+// so "-artig" is listed under "a".
+function alphaKey(word) {
+  return word.replace(/^[^\p{L}\p{N}]+/u, "");
+}
+
 export function sortResults(results, sortValue) {
   const parts = sortValue.split("_");
   const baseMode = parts[0];
   const dir = parts[1] || "desc"; // "balanced" has no suffix → always desc
   return [...results].sort((a, b) => {
     if (baseMode === "alpha") {
-      const cmp = a.word.localeCompare(b.word);
+      const cmp = alphaKey(a.word).localeCompare(alphaKey(b.word), "de");
       return dir === "asc" ? cmp : -cmp;
     }
     const fa = freqNorm(a.frequency_score);
@@ -143,4 +149,27 @@ export function deduplicateResults(sorted) {
     seen.add(key);
     return [bestForm.get(key)];
   });
+}
+
+// ---------------------------------------------------------------------------
+// Words to put into a text (poem editor)
+// ---------------------------------------------------------------------------
+
+/**
+ * Rhyme results as words to insert, best first. Unlike deduplicateResults() this
+ * keeps German "Liebe" and "liebe" apart, because the word goes into the text as
+ * it is. Single letters are left out. Names come last, and only if nothing else is spelled like them.
+ */
+export function insertableWords(results) {
+  const sorted = sortResults(results, "balanced");
+  const isName = (r) => r.pos === "name";
+  const plain = new Set(sorted.filter((r) => !isName(r)).map((r) => r.word.toLowerCase()));
+  const seen = new Set();
+  const words = sorted.filter((r) => {
+    const key = r.language === "de" ? r.word : r.word.toLowerCase();
+    if (/^.['’]?$/u.test(r.word) || seen.has(key) || (isName(r) && plain.has(r.word.toLowerCase()))) return false;
+    seen.add(key);
+    return true;
+  });
+  return [...words.filter((r) => !isName(r)), ...words.filter(isName)];
 }

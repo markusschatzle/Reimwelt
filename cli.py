@@ -113,7 +113,6 @@ def cmd_rhymes(args: argparse.Namespace) -> None:
         syllable_count=args.syllables,
         min_frequency=args.min_freq,
         include_multiword=args.multiword,
-        include_rare=args.rare,
         limit=args.limit,
     )
 
@@ -133,12 +132,22 @@ def cmd_rhymes(args: argparse.Namespace) -> None:
     ]
     console.print(Panel("\n".join(header_lines), title="Rhyme Search", expand=False))
 
-    if not results:
-        console.print("[yellow]No rhymes found.[/yellow]")
-        return
+    if results:
+        _print_rhyme_table("Pure rhymes", results, meta["total_found"])
+    else:
+        console.print("[yellow]No pure rhymes found.[/yellow]")
+    if result["endings"]:
+        _print_rhyme_table("Same ending", result["endings"], meta["endings_found"])
+    if result["compounds"]:
+        _print_rhyme_table("Compounds", result["compounds"], meta["compounds_found"])
+    if result["near"]:
+        _print_rhyme_table("Near rhymes", result["near"], meta["near_found"])
 
-    # ---- Results table -------------------------------------------------------
+
+def _print_rhyme_table(title: str, results: list[RhymeResult], total: int) -> None:
+
     table = Table(
+        title=title,
         box=box.ROUNDED,
         show_header=True,
         header_style="bold magenta",
@@ -175,7 +184,7 @@ def cmd_rhymes(args: argparse.Namespace) -> None:
 
     console.print(table)
     console.print(
-        f"[dim]Showing {len(results)} of {meta['total_found']} results.[/dim]"
+        f"[dim]Showing {len(results)} of {total} results.[/dim]"
     )
 
 # ---------------------------------------------------------------------------
@@ -451,8 +460,6 @@ def build_parser() -> argparse.ArgumentParser:
                           help="Maximum results (default: 50)")
     p_rhymes.add_argument("--multiword", action="store_true",
                           help="Include multi-word expressions")
-    p_rhymes.add_argument("--rare", action="store_true",
-                          help="Include ghost words (frequency_score = 0)")
 
     # ---- word -----------------------------------------------------------------
     p_word = sub.add_parser("word", help="Inspect all DB fields for a word")
