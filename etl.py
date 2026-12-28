@@ -146,7 +146,7 @@ def extract_entry(raw: dict[str, Any]) -> dict[str, Any] | None:
 
     if ipa is not None:
         rhyme_part = extract_rhyme_part(ipa, lang)
-        raw_pattern, syl_count = extract_stress_pattern(ipa)
+        raw_pattern, syl_count = extract_stress_pattern(ipa, word, lang)
         stress_pattern = raw_pattern
         syllable_count = syl_count if syl_count > 0 else None
         meter = classify_meter(stress_pattern)
