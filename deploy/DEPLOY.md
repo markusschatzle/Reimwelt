@@ -43,6 +43,15 @@ sudo -u postgres createdb rhymes
 sudo -u postgres pg_restore --no-owner --dbname=rhymes /path/to/rhymes_full_backup.dump
 ```
 
+German synonyms live in their own table. Load or refresh them with
+`python scripts/import_openthesaurus.py` (from the repo root, the DB user needs
+CREATE on schema public). Without the table the site works, just with fewer synonyms.
+
+German meanings for the detail panel live in `meanings_de`. Put
+<https://kaikki.org/dictionary/downloads/de/de-extract.jsonl.gz> (about 310 MB) in
+`data/` and run `python scripts/import_dewiktionary.py` (`--dry-run` only reports the
+coverage). Without the table the panel shows the English meanings.
+
 (Alternatively rebuild from scratch: `python etl.py --input data/raw-wiktextract-data.jsonl.gz --db $DATABASE_URL --languages de en`, then the helpers in `scripts/`.)
 
 ## 3. Build the frontend

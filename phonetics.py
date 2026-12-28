@@ -134,6 +134,9 @@ ESPEAK_AVAILABLE: bool = _probe_espeak()
 # Pure IPA utility functions (no I/O)
 # ---------------------------------------------------------------------------
 
+_FIRST_TRANSCRIPTION = re.compile(r"[/\[]([^/\[\]]+)[/\]][^/\[\]]*[/\[]")
+
+
 def clean_ipa(ipa: str) -> str:
     """
     Strip surrounding / ... / or [ ... ] delimiters and normalise the
@@ -149,6 +152,10 @@ def clean_ipa(ipa: str) -> str:
     Cleaned IPA string.
     """
     ipa = ipa.strip()
+    # Several transcriptions in one field ("/a/ [b]", "/a/ ~ /b/"): keep the first.
+    several = _FIRST_TRANSCRIPTION.match(ipa)
+    if several:
+        ipa = several.group(1)
     ipa = re.sub(r"^[/\[\]]|[/\[\]]$", "", ipa).strip()
     ipa = ipa.replace("'", "ˈ")
     return ipa
@@ -267,28 +274,57 @@ def extract_rhyme_part(ipa: str, lang: str | None = None) -> str | None:
 # Rhyme-part normalisation
 # ---------------------------------------------------------------------------
 
-# Language-specific rhyme-part normalisation rules applied after the
-# generic rules.  Each entry is a list of (old, new) string replacements
-# applied in order.
-_LANG_RHYME_NORMS: dict[str, tuple[tuple[str, str], ...]] = {
-    # German: Kaikki sometimes stores the /a\u026A/ diphthong (written \u2018ei\u2019
-    # in the orthography) with plain ASCII \u2018i\u2019 instead of IPA \u2018\u026A\u2019 (U+026A).
-    # This causes the minimal-suffix of e.g. \u2018ai\u2019 to be resolved as bare \u2018i\u2019,
-    # making \u2018B\u00e4ckerei\u2019 (rhyme_part \u2018ai\u2019) appear as a rhyme candidate
-    # for \u2018Audi\u2019 (rhyme_part \u2018i\u2019) via the LIKE \u2018%i\u2019 query.
-    "de": (("ai", "a\u026A"),),
-}
+# German IPA comes from two sources that write the same sounds differently:
+# Wiktionary ("Herzen" hɛʁtsn̩, "Schmerzen" ʃmɛɐ̯tsən) and eSpeak ("Kerzen"
+# kɛɾtsən). Rhyme candidates are found by an exact suffix match, so every
+# variant has to become one spelling. Applied in order.
+_V_SHORT = "aɛɪɔʊʏœeiouyø"
+_VOWEL_START = "aɛɪɔʊʏœeiouyøəɐãõ"
 
-# German: long vowel + word-final r \u2192 vocalized \u0250.
-# In Standard German (Hochdeutsch), /r/ is vocalized to [\u0250\u032F] after long vowels
-# at word boundaries (e.g. /vi\u02D0r/ \u2192 [vi\u02D0\u0250\u032F], /to\u02D0r/ \u2192 [to\u02D0\u0250\u032F]).  Kaikki data
-# transcribes this inconsistently \u2014 some entries use 'r', others '\u0250\u032F'/'\u0250'.
-# Normalising here unifies both forms so LIKE suffix matching and purity
-# scoring treat them as equivalent.  Short-vowel + r is left untouched because
-# vocalization is less categorical there (e.g. French loans like "Bistro").
-_DE_FINAL_R = re.compile(r"(i\u02D0|e\u02D0|a\u02D0|o\u02D0|u\u02D0|\u00F8\u02D0|y\u02D0|\u025B\u02D0|\u0254\u02D0)r$")
+_DE_RHYME_RULES: tuple[tuple[re.Pattern[str], str], ...] = tuple(
+    (re.compile(pattern), replacement)
+    for pattern, replacement in (
+        # --- notation only ---
+        (r"\((?:en|de|fr)\)", ""),                   # eSpeak language switches
+        (r"\((ə|ː?ɐ̯|r|ʁ|ː)\)", r"\1"),           # optional sounds usually spoken
+        (r"\([^()]*\)|[()]", ""),                   # other optional sounds
+        ("ʦ", "ts"), ("ʧ", "tʃ"),
+        ("[͜͡ʰˀʔˑ̥̪̺̞̠̝̰̊̆̚]", ""),  # ties and fine diacritics
+        ("g", "ɡ"), ("χ", "x"), ("ɘ", "ə"), ("ʋ", "v"), ("ɮ", "l"),
+        ("ä|ɑ̈|ɑ", "a"),
+        ("(?:ã|ã)ː?", "ã"), ("(?:[oɔ]̃|õ)ː?", "õ"), ("([ɛœ]̃)ː", r"\1"),
+        # --- syllabic nasals: "lieben" is written with n̩, m̩ or ən ---
+        ("̍", "̩"),
+        ("(?<=[pb])m̩|[ŋɱɴ]̩", "ən"),
+        ("([nlmrʁɾʀɹ])̩", r"ə\1"),
+        ("̩", ""), ("ɱ", "m"), ("ɴ", "ŋ"),
+        # --- diphthongs ---
+        ("a(?:i(?!ː)|[eɛ]̯)", "aɪ"),
+        ("a(?:u(?!ː)|[oɔ]̯)", "aʊ"),
+        ("[ɔo](?:[ɪiʏyøœeɛ]̯|ɪ|ʏ|ø(?!ː)|y(?!ː))", "ɔʏ"),
+        # --- "Spanier", "Familie": the i is a glide, however it is written ---
+        ("i̯|(?<=[^ːˌˈ aeouɛɔ])i(?=[əɐɜ])", "j"),
+        # --- r: one consonant, vocalised only where every source agrees ---
+        ("[ʁʀɾɹ]", "r"),
+        ("ɜ(?!ː)", "ɐ"),
+        (f"(?<!aɪ)(?<!aʊ)(?<!ɔʏ)(?<=[{_V_SHORT}])ɐ(?![{_VOWEL_START}])", "r"),
+        (f"(?<=[{_V_SHORT}]ː)ɐ̯", "r"),
+        ("̯", ""),
+        (f"ɐr(?=[{_VOWEL_START}])", "ər"),       # "andere"
+        (f"ər(?![{_VOWEL_START}])", "ɐ"),       # "besser"
+        ("(?<=ː)r$", "ɐ"),                    # "Tor", "Meer"
+    )
+)
 
 
+def _normalize_german(rp: str) -> str:
+    rp = unicodedata.normalize("NFC", rp)
+    for pattern, replacement in _DE_RHYME_RULES:
+        rp = pattern.sub(replacement, rp)
+    return rp
+
+
+@functools.lru_cache(maxsize=100_000)
 def _normalize_rhyme_ipa(rp: str, lang: str | None = None) -> str:
     """
     Apply phonemic normalisation rules to a rhyme-part string so that
@@ -302,8 +338,7 @@ def _normalize_rhyme_ipa(rp: str, lang: str | None = None) -> str:
          European IPA transcriptions), unstressed 'ər' and 'ɐ' represent
          the same vocalized-r syllable.  Kaikki data uses both inconsistently
          — normalising to 'ɐ' makes LIKE queries and purity scoring reliable.
-      3. Language-specific rules from _LANG_RHYME_NORMS (e.g. German
-         'ai' → 'aɪ' to convert the Kaikki plain-ASCII diphthong encoding).
+    German has its own, more complete rule set (_DE_RHYME_RULES) instead of 2.
 
     Parameters
     ----------
@@ -318,6 +353,8 @@ def _normalize_rhyme_ipa(rp: str, lang: str | None = None) -> str:
     """
     # Strip syllable-boundary dots
     rp = rp.replace(".", "")
+    if lang == "de":
+        return _normalize_german(rp)
     # Strip non-syllabic diacritic ̯ (U+032F): marks a vowel as a glide within a
     # diphthong (e.g. aɪ̯, ʊ̯).  It is redundant for rhyme matching because the
     # diphthong token (aɪ) is already recognised as a unit; keeping ̯ causes
@@ -332,11 +369,6 @@ def _normalize_rhyme_ipa(rp: str, lang: str | None = None) -> str:
         rp = rp.replace(_cons + _SYLLABIC_MARK, "ə" + _cons)
     # Schwa + r (ər) → near-open central (ɐ)
     rp = rp.replace("\u0259r", "\u0250")
-    if lang is not None:
-        for old, new in _LANG_RHYME_NORMS.get(lang, ()):
-            rp = rp.replace(old, new)
-        if lang == "de":
-            rp = _DE_FINAL_R.sub(r"\1ɐ", rp)
     return rp
 
 
@@ -497,9 +529,11 @@ def call_espeak(word: str, lang: str) -> str | None:
 
     espeak_lang = ESPEAK_LANG_MAP.get(lang, lang)
 
+    # "--" ends the options: without it "-haft" (or user input such as
+    # "-f <file>") would be read as an eSpeak option instead of a word.
     try:
         result = subprocess.run(
-            ["espeak-ng", "-v", espeak_lang, "--ipa", "-q", word],
+            ["espeak-ng", "-v", espeak_lang, "--ipa", "-q", "--", word],
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -512,15 +546,37 @@ def call_espeak(word: str, lang: str) -> str | None:
         return None
 
 
+# (word, language) -> transcription, where the source or eSpeak has the wrong one.
+# "Tenor" is the singer; Wiktionary's other one, the gist of a text, is stressed on "Te-".
+IPA_CORRECTIONS = {
+    ("Major", "de"): "/maˈjoːɐ̯/",
+    ("Tenor", "de"): "/teˈnoːɐ̯/",
+    ("Heldentenor", "de"): "/ˈhɛldn̩teˌnoːɐ̯/",
+}
+
+# eSpeak reads these with a short u, like "Bruch".
+_RE_DE_LONG_U = re.compile(r"(?:buch|tuch|fluch)$", re.IGNORECASE)
+
+
+def correct_ipa(ipa: str | None, word: str, lang: str) -> str | None:
+    """*ipa*, or a better transcription where it is known to be wrong."""
+    if (word, lang) in IPA_CORRECTIONS:
+        return IPA_CORRECTIONS[word, lang]
+    if ipa and lang == "de" and ipa.endswith("ʊx") and _RE_DE_LONG_U.search(word):
+        return ipa[:-2] + "uːx"
+    return ipa
+
+
 def get_authoritative_ipa(
     kaikki_ipa: str | None,
     word: str,
     lang: str,
 ) -> tuple[str | None, str]:
     """
-    Return (authoritative_ipa, source) where source ∈ {'kaikki', 'espeak', 'none'}.
+    Return (authoritative_ipa, source) where source ∈ {'manual', 'kaikki', 'espeak', 'none'}.
 
     Decision rules (applied in order):
+        0. The word is in IPA_CORRECTIONS → use that (source='manual').
         1. kaikki IPA exists AND contains ˈ or ˌ → use directly (source='kaikki').
         2. Language is in STRESS_FREE_LANGS → use kaikki IPA verbatim if
            available, else 'none' (eSpeak cannot add meaningful stress here).
@@ -543,6 +599,9 @@ def get_authoritative_ipa(
     -------
     (ipa_string_or_none, source_label)
     """
+    if (word, lang) in IPA_CORRECTIONS:
+        return IPA_CORRECTIONS[word, lang], "manual"
+
     if kaikki_ipa and ("ˈ" in kaikki_ipa or "ˌ" in kaikki_ipa):
         return kaikki_ipa, "kaikki"
 
@@ -552,7 +611,7 @@ def get_authoritative_ipa(
     if lang not in ESPEAK_USEFUL_LANGS:
         return (kaikki_ipa, "kaikki") if kaikki_ipa else (None, "none")
 
-    espeak_ipa = call_espeak(word, lang)
+    espeak_ipa = correct_ipa(call_espeak(word, lang), word, lang)
     if espeak_ipa:
         return espeak_ipa, "espeak"
 

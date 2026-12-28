@@ -9,7 +9,7 @@ import React, { useEffect, useState } from "react";
 // Sticky table of contents. `sections` is an ordered list of
 // { id, label } — `id` must match the `id` attribute on the matching
 // section heading. A scroll-spy (IntersectionObserver) highlights the
-// section currently in view. Numbers mirror the page's `01 02 …` counter.
+// section currently in view.
 export function WissenToc({ sections, label = "Auf dieser Seite" }) {
   const [activeId, setActiveId] = useState(sections[0]?.id ?? null);
 
@@ -49,7 +49,7 @@ export function WissenToc({ sections, label = "Auf dieser Seite" }) {
       <div className="wissen-toc-inner">
         <p className="wissen-toc-label">{label}</p>
         <ul className="wissen-toc-list">
-          {sections.map((s, i) => {
+          {sections.map((s) => {
             const isActive = s.id === activeId;
             return (
               <li key={s.id} className="wissen-toc-item">
@@ -58,9 +58,6 @@ export function WissenToc({ sections, label = "Auf dieser Seite" }) {
                   className="wissen-toc-link"
                   aria-current={isActive ? "true" : undefined}
                 >
-                  <span className="wissen-toc-num" aria-hidden="true">
-                    {String(i + 1).padStart(2, "0")}
-                  </span>
                   <span className="wissen-toc-text">{s.label}</span>
                 </a>
               </li>

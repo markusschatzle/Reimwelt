@@ -21,6 +21,7 @@ import SkeletonGrid from "../components/SkeletonGrid.jsx";
 import ResultsMeta from "../components/ResultsMeta.jsx";
 import EmptyState from "../components/EmptyState.jsx";
 import WordDetailPanel from "../components/WordDetailPanel.jsx";
+import RhymeGroup, { RhymeGroupLinks } from "../components/RhymeGroup.jsx";
 import RelatedWords from "../components/RelatedWords.jsx";
 import AdUnit from "../components/AdUnit.jsx";
 
@@ -70,6 +71,9 @@ export default function ReimePage({
   langLocked: langLockedProp,
   initialWord = "",
   initialResults = null,
+  initialCompounds = null,
+  initialNear = null,
+  initialEndings = null,
   initialQueryMeta = null,
   initialMeta = null,
   initialRelated = null,
@@ -89,6 +93,9 @@ export default function ReimePage({
   // Results state — seeded from server-side render on word pages so the rhyme
   // list is identical pre- and post-hydration (no refetch flash).
   const [baseResults, setBaseResults] = useState(initialResults || []);
+  const [baseCompounds, setBaseCompounds] = useState(initialCompounds || []);
+  const [baseNear, setBaseNear] = useState(initialNear || []);
+  const [baseEndings, setBaseEndings] = useState(initialEndings || []);
   const [queryMeta, setQueryMeta] = useState(initialQueryMeta);
   const [meta, setMeta] = useState(initialMeta);
   const [loading, setLoading] = useState(false);
@@ -106,41 +113,46 @@ export default function ReimePage({
   const [detailData, setDetailData] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
 
-  // Derived
+  // Derived. The filters apply to all lists, so they count all.
+  const allResults = useMemo(
+    () => [...baseResults, ...baseCompounds, ...baseNear, ...baseEndings],
+    [baseResults, baseCompounds, baseNear, baseEndings],
+  );
+
   const meterCounts = useMemo(() => {
     const counts = {};
-    for (const r of baseResults) {
+    for (const r of allResults) {
       if (r.meter) counts[r.meter] = (counts[r.meter] || 0) + 1;
     }
     return counts;
-  }, [baseResults]);
+  }, [allResults]);
 
   const posCounts = useMemo(() => {
     const counts = {};
-    for (const r of baseResults) {
+    for (const r of allResults) {
       if (r.pos) counts[r.pos] = (counts[r.pos] || 0) + 1;
     }
     return counts;
-  }, [baseResults]);
+  }, [allResults]);
 
   const syllableCounts = useMemo(() => {
     const counts = {};
-    for (const r of baseResults) {
+    for (const r of allResults) {
       const s = r.syllable_count;
       if (!s) continue;
       const key = s >= 6 ? 6 : s;
       counts[key] = (counts[key] || 0) + 1;
     }
     return counts;
-  }, [baseResults]);
+  }, [allResults]);
 
-  const displayResults = useMemo(() => {
+  const prepare = useCallback((list) => {
     let filtered = syllableCount
-      ? baseResults.filter((r) => {
+      ? list.filter((r) => {
           const s = r.syllable_count;
           return syllableCount === 6 ? s >= 6 : s === syllableCount;
         })
-      : baseResults;
+      : list;
 
     filtered = meterFilter
       ? filtered.filter((r) => r.meter === meterFilter)
@@ -153,7 +165,20 @@ export default function ReimePage({
     }
 
     return deduplicateResults(sorted);
-  }, [baseResults, syllableCount, meterFilter, posFilter, sortMode]);
+  }, [syllableCount, meterFilter, posFilter, sortMode]);
+
+  const displayResults = useMemo(() => prepare(baseResults), [prepare, baseResults]);
+  // A word appears once, in the best group it belongs to.
+  const [displayCompounds, displayNear, displayEndings] = useMemo(() => {
+    const seen = new Set(baseResults.map((r) => canonicalKey(r.word)));
+    return [baseCompounds, baseNear, baseEndings].map((group) => {
+      const fresh = group.filter((r) => !seen.has(canonicalKey(r.word)));
+      fresh.forEach((r) => seen.add(canonicalKey(r.word)));
+      return prepare(fresh);
+    });
+  }, [prepare, baseResults, baseCompounds, baseNear, baseEndings]);
+  const shownTotal =
+    displayResults.length + displayCompounds.length + displayNear.length + displayEndings.length;
 
   // Search
   const runSearch = useCallback(
@@ -190,6 +215,9 @@ export default function ReimePage({
           fetchWordDetail(q, sourceLang).catch(() => null),
         ]);
         setBaseResults(data.results || []);
+        setBaseCompounds(data.compounds || []);
+        setBaseNear(data.near || []);
+        setBaseEndings(data.endings || []);
         setQueryMeta(data.query || null);
         setMeta(data.meta || null);
         setHasSearched(true);
@@ -198,12 +226,16 @@ export default function ReimePage({
             ? {
                 synonyms: toWordList(detail.synonyms),
                 antonyms: toWordList(detail.antonyms),
+                credit: detail.uses_openthesaurus,
               }
             : null,
         );
       } catch (err) {
         setError(err.message || "Unbekannter Fehler");
         setBaseResults([]);
+        setBaseCompounds([]);
+        setBaseNear([]);
+        setBaseEndings([]);
       } finally {
         setLoading(false);
       }
@@ -336,6 +368,16 @@ export default function ReimePage({
             onSortMode={handleSortMode}
           />
         )}
+        {!loading && displayResults.length > 0 && (
+          <RhymeGroupLinks
+            lang={lang}
+            counts={[
+              ["endings", displayEndings.length],
+              ["compounds", displayCompounds.length],
+              ["near", displayNear.length],
+            ]}
+          />
+        )}
 
         {loading ? (
           <SkeletonGrid />
@@ -351,17 +393,55 @@ export default function ReimePage({
             ))}
           </div>
         ) : (
-          !error && (
+          !error &&
+          shownTotal === 0 && (
             <EmptyState
               hasSearched={hasSearched}
               onExampleClick={handleExampleClick}
             />
           )
         )}
+
+        {!loading && (
+          <RhymeGroup kind="endings" count={displayEndings.length} lang={lang}>
+            {displayEndings.map((result, i) => (
+              <WordChip
+                key={`ending-${result.word}-${result.language}-${i}`}
+                result={result}
+                index={i}
+                onDetailClick={handleWordClick}
+              />
+            ))}
+          </RhymeGroup>
+        )}
+        {!loading && (
+          <RhymeGroup kind="compounds" count={displayCompounds.length} word={queryMeta?.word} lang={lang}>
+            {displayCompounds.map((result, i) => (
+              <WordChip
+                key={`compound-${result.word}-${result.language}-${i}`}
+                result={result}
+                index={i}
+                onDetailClick={handleWordClick}
+              />
+            ))}
+          </RhymeGroup>
+        )}
+        {!loading && (
+          <RhymeGroup kind="near" count={displayNear.length} lang={lang}>
+            {displayNear.map((result, i) => (
+              <WordChip
+                key={`near-${result.word}-${result.language}-${i}`}
+                result={result}
+                index={i}
+                onDetailClick={handleWordClick}
+              />
+            ))}
+          </RhymeGroup>
+        )}
       </div>
 
       {/* Ad below results — only when results are visible */}
-      {!loading && displayResults.length > 0 && (
+      {!loading && shownTotal > 0 && (
         <AdUnit slot="2167897672" className="ad-results-bottom" />
       )}
 
@@ -370,6 +450,7 @@ export default function ReimePage({
         <RelatedWords
           synonyms={related.synonyms}
           antonyms={related.antonyms}
+          credit={related.credit}
           lang={sourceLang}
         />
       )}

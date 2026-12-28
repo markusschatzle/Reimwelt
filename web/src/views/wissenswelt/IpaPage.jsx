@@ -11,8 +11,8 @@ const SECTIONS = [
   { id: "was-ist-ipa", label: "Was ist das IPA?" },
   { id: "warum-ipa", label: "Warum Reimwelt IPA nutzt" },
   { id: "wo-ipa", label: "Wo du IPA siehst" },
-  { id: "kurzvokale", label: "Kurzvokalische Laute" },
-  { id: "langvokale", label: "Langvokalische Laute" },
+  { id: "kurzvokale", label: "Kurze Vokale" },
+  { id: "langvokale", label: "Lange Vokale" },
   { id: "diphthonge", label: "Diphthonge" },
   { id: "konsonanten", label: "Wichtige Konsonanten" },
   { id: "variation", label: "Viele Aussprachen" },
@@ -135,12 +135,10 @@ export default function IpaPage() {
           <Link to="/wissenswelt" className="wissen-breadcrumb">
             ← Wissenswelt
           </Link>
-          <span className="wissen-kicker">Wissenswelt · Aussprache</span>
-          <h1>IPA – Lautschrift</h1>
+          <h1>IPA-Lautschrift</h1>
           <p className="wissen-lead">
-            Das Internationale Phonetische Alphabet: ein Zeichensatz, der
-            aufschreibt, was dein Mund tatsächlich tut – und nicht, was die
-            Rechtschreibung gern hätte.
+            Das Internationale Phonetische Alphabet schreibt auf, was dein Mund
+            tatsächlich tut, egal, was die Rechtschreibung gern hätte.
           </p>
         </header>
 
@@ -148,11 +146,9 @@ export default function IpaPage() {
         <h2 id="was-ist-ipa">Was ist das IPA?</h2>
         <p>
           Das <strong>Internationale Phonetische Alphabet</strong> (IPA) ist ein
-          standardisiertes Zeichensystem, mit dem sich die Aussprache jeder
-          Sprache der Welt eindeutig aufschreiben lässt. Im Gegensatz zur
-          normalen Orthographie, die sich in vielen Sprachen weit von der
-          tatsächlichen Aussprache entfernt hat, bildet IPA konsequent{" "}
-          <strong>Laute</strong> ab – ein Symbol, ein Laut.
+          Zeichensystem, mit dem sich die Aussprache jeder Sprache der Welt
+          aufschreiben lässt. In der normalen Rechtschreibung kann ein Buchstabe
+          für mehrere Laute stehen. Im IPA hat jeder Laut sein eigenes Zeichen.
         </p>
         <p>
           IPA-Transkriptionen stehen üblicherweise in eckigen Klammern:{" "}
@@ -173,20 +169,17 @@ export default function IpaPage() {
         {/* ── Warum Reimwelt IPA nutzt ── */}
         <h2 id="warum-ipa">Warum Reimwelt IPA nutzt</h2>
         <p>
-          Reimwelt vergleicht Wörter nicht auf Buchstabenebene, sondern direkt
-          auf Lautebene. Das ist notwendig, weil die deutsche Orthographie (wie
-          die meisten Sprachen) keine 1:1-Beziehung zwischen Schreibung und
-          Klang hat:
+          Aus der Schreibung allein lässt sich oft nicht ablesen, ob zwei Wörter
+          reimen. Drei Beispiele:
         </p>
         <ul>
           <li>
-            <em>„viel"</em> und <em>„Stil"</em> reimen sich, obwohl sie
-            unterschiedlich enden (<em>-iel</em> vs. <em>-il</em>).
+            <em>„viel“</em> und <em>„Stil“</em> reimen sich, obwohl sie
+            unterschiedlich enden (<em>-iel</em> und <em>-il</em>).
           </li>
           <li>
-            <em>„Humor"</em> und <em>„Labor"</em> reimen, während{" "}
-            <em>„Humor"</em> und <em>„Komfort"</em> ebenfalls reimen – das zeigt
-            IPA sofort: alle enden auf{" "}
+            <em>„Humor“</em> reimt auf <em>„Labor“</em>, aber auch auf{" "}
+            <em>„Komfort“</em>, denn alle drei enden auf{" "}
             <span
               style={{ fontFamily: "var(--font-mono)", color: "var(--accent)" }}
             >
@@ -195,9 +188,8 @@ export default function IpaPage() {
             .
           </li>
           <li>
-            Bei sprachübergreifenden Reimen wäre ein Buchstabenvergleich
-            unmöglich: <em>„Eier"</em> (de) und <em>„fire"</em> (en) reimen
-            sich, aber nur IPA macht das sichtbar.
+            Das deutsche <em>„Eier“</em> reimt auf das englische <em>„fire“</em>
+            . An den Buchstaben sieht man das nicht.
           </li>
         </ul>
 
@@ -205,58 +197,55 @@ export default function IpaPage() {
         <h2 id="wo-ipa">Wo du IPA in Reimwelt siehst</h2>
         <ul>
           <li>
-            <strong>Suchleiste:</strong> Nach einer Suche, erscheint rechts die
-            IPA-Transkription des eingegebenen Wortes.
+            <strong>Suchleiste:</strong> Nach einer Suche steht rechts die
+            IPA-Transkription deines Wortes.
           </li>
           <li>
-            <strong>Detailpanel:</strong> Klickst du auf das <InfoIcon />
-            -Symbol bei einem Treffer, siehst du die vollständige IPA-Schreibung
-            inkl. Betonung.
+            <strong>Detailpanel:</strong> Klickst du bei einem Treffer auf das{" "}
+            <InfoIcon />
+            -Symbol, siehst du die vollständige IPA-Schreibung mit Betonung.
           </li>
           <li>
-            <strong>Reimteil:</strong> In den Suchergebnissen ist der Reimteil
-            (der übereinstimmende Lautabschnitt) farblich hervorgehoben.
+            <strong>Reimteil:</strong> Über den Suchergebnissen steht gelb
+            markiert der Lautabschnitt, auf den gereimt wird.
           </li>
         </ul>
 
         {/* ── Tabellen ── */}
-        <h2 id="kurzvokale">Kurzvokalische Laute</h2>
+        <h2 id="kurzvokale">Kurze Vokale</h2>
         <IpaTable rows={VOKALE_KURZ} />
 
-        <h2 id="langvokale">Langvokalische Laute</h2>
+        <h2 id="langvokale">Lange Vokale</h2>
         <IpaTable rows={VOKALE_LANG} />
 
         <h2 id="diphthonge">Diphthonge</h2>
         <p>
-          Diphthonge sind Doppelvokale – zwei Vokallaute, die innerhalb einer
-          Silbe ineinandergleitend gesprochen werden.
+          Diphthonge sind Doppelvokale: zwei Vokale, die innerhalb einer Silbe
+          ineinandergleiten.
         </p>
         <IpaTable rows={DIPHTHONGE} />
 
         <h2 id="konsonanten">Wichtige Konsonanten</h2>
         <p>
-          Die meisten deutschen Konsonanten entsprechen dem lateinischen
-          Alphabet. Diese Sondersymbole treten häufig auf und unterscheiden sich
-          von der Schreibung:
+          Die meisten Konsonanten sehen im IPA aus wie gewohnt. Diese hier
+          nicht:
         </p>
         <IpaTable rows={KONSONANTEN} />
 
         {/* ── Variation ── */}
         <h2 id="variation">Eine Schreibweise, viele Aussprachen</h2>
         <p>
-          Hier wird es kniffflig: <em>Die eine</em> richtige Aussprache gibt es
-          oft gar nicht.
+          {" "}
+          <em>Die eine</em> richtige Aussprache gibt es oft gar nicht. Wie ein
+          Wort klingt, hängt von Dialekt, Region und sogar der Sprechsituation
+          ab. Reimwelt kann pro Wort aber nur <strong>eine</strong>{" "}
+          IPA-Transkription speichern, in der Regel die überregionale
+          Standardlautung. Dein Sprachgefühl darf davon abweichen.
         </p>
         <p>
-          Wie ein Wort klingt, hängt von Dialekt, Region, Akzent und sogar der
-          Sprechsituation ab. Reimwelt kann pro Wort aber nur{" "}
-          <strong>eine</strong> IPA-Transkription speichern – in der Regel die
-          überregionale Standardlautung. Dein Sprachgefühl darf davon abweichen.
-        </p>
-        <p>
-          Ein Paradebeispiel ist die Endung <em>-ig</em>. In der Standardlautung
-          wird sie als ich-Laut <span className="ipa-symbol">[ɪç]</span>{" "}
-          gesprochen – dann reimt <em>lustig</em> sauber auf <em>möglich</em>:
+          Zum Beispiel bei der Endung <em>-ig</em>: In der Standardlautung wird
+          sie als <span className="ipa-symbol">[ɪç]</span> gesprochen, dann
+          reimt <em>lustig</em> sauber auf <em>möglich</em>:
         </p>
         <div className="wissen-examples">
           <div className="wissen-example-row">
@@ -276,7 +265,7 @@ export default function IpaPage() {
             </span>
             <span className="wissen-example-ipa">[ˈlʊstɪk]</span>
             <span className="wissen-example-gloss">
-              mit hartem g – reimt <em>nicht</em> auf möglich
+              mit hartem g; reimt <em>nicht</em> auf möglich
             </span>
           </div>
         </div>
@@ -284,22 +273,18 @@ export default function IpaPage() {
           Spricht jemand das <em>g</em> hingegen hart aus{" "}
           <span className="ipa-symbol">[ˈlʊstɪk]</span>, wie in weiten Teilen
           Süddeutschlands, Österreichs und der Schweiz, ist der Reim auf{" "}
-          <em>möglich</em> dahin. Beide Aussprachen sind völlig korrekt; sie
-          führen nur zu verschiedenen Reimen. Genau diese Vielstimmigkeit ist
-          eine der größten Hürden, die eine algorithmische Reimsuche
-          grundsätzlich nicht auflösen kann: Sie muss sich für eine Lesart
-          entscheiden – und liegt damit für einen Teil der Sprecher zwangsläufig
-          daneben.
+          <em>möglich</em> dahin. Beide Aussprachen sind völlig korrekt.
+          Reimwelt muss sich trotzdem für eine entscheiden und liegt damit für
+          einen Teil der Sprecher zwangsläufig daneben.
         </p>
 
         {/* ── Tipp ── */}
         <div className="wissen-callout">
           <p>
-            <strong>Tipp:</strong> Wenn ein Reimvorschlag seltsam aussieht,
-            überprüfe die IPA im Detailpanel. Stimmt die Transkription nicht mit
-            deiner Aussprache überein, könnte es sich um einen{" "}
-            <Link to="/wissenswelt/homographe">Homographen</Link> oder einen
-            automatisch generierten IPA-Fehler handeln.
+            Ein Reimvorschlag klingt seltsam? Vergleiche die IPA im Detailpanel
+            mit deiner Aussprache. Weicht sie ab, ist das Wort vielleicht ein{" "}
+            <Link to="/wissenswelt/homographe">Homograph</Link>, oder die
+            Transkription wurde automatisch erzeugt und ist falsch.
           </p>
         </div>
 

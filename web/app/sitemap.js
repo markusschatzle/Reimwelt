@@ -3,6 +3,7 @@ import {
   LANG_PAIRS,
   ROUTE_SEGMENTS,
   ENDING_SEGMENTS,
+  WRITE_SEGMENTS,
   rhymePath,
   endingPath,
   crossPath,
@@ -17,6 +18,7 @@ const STATIC_PATHS = [
   "wissenswelt/reimen",
   "wissenswelt/homographe",
   "wissenswelt/metrum",
+  "wissenswelt/gedichtformen",
   "wissenswelt/ipa",
   "impressum",
   "datenschutz",
@@ -40,6 +42,12 @@ export default async function sitemap() {
       priority: 0.7,
       lastModified: new Date(),
     });
+    entries.push({
+      url: `${SITE}/${lang}/${WRITE_SEGMENTS[lang]}`,
+      changeFrequency: "monthly",
+      priority: 0.7,
+      lastModified: new Date(),
+    });
     for (const p of STATIC_PATHS) {
       entries.push({
         url: `${SITE}/${lang}/${p}`,
@@ -53,7 +61,8 @@ export default async function sitemap() {
       process.env.SITEMAP_WORD_LIMIT || process.env.SSG_WORD_LIMIT || "1000",
       10,
     );
-    try {
+    // A limit of 0 leaves word pages out of the sitemap entirely.
+    if (wordLimit > 0) try {
       const data = await fetchTopWords(lang, wordLimit);
       for (const w of (data.words || []).filter(isSafeSlug)) {
         entries.push({
@@ -71,7 +80,7 @@ export default async function sitemap() {
       process.env.SITEMAP_ENDING_LIMIT || process.env.SSG_ENDING_LIMIT || "200",
       10,
     );
-    try {
+    if (endingLimit > 0) try {
       const data = await fetchTopEndings(lang, endingLimit);
       for (const e of (data.endings || []).filter(isSafeSlug)) {
         entries.push({
@@ -97,7 +106,7 @@ export default async function sitemap() {
       changeFrequency: "weekly",
       priority: 0.5,
     });
-    try {
+    if (crossLimit > 0) try {
       const data = await fetchTopWords(src, crossLimit);
       for (const w of (data.words || []).filter(isSafeSlug)) {
         entries.push({

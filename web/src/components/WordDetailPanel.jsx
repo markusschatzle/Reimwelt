@@ -3,6 +3,7 @@
 import React, { useMemo, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { METER_LABELS } from "../constants.js";
+import ThesaurusCredit from "./ThesaurusCredit.jsx";
 
 function StressPattern({ pattern }) {
   if (!pattern) return null;
@@ -116,10 +117,17 @@ export default function WordDetailPanel({
     return Array.isArray(detailData.antonyms) ? detailData.antonyms : [];
   }, [detailData]);
 
+  // German meanings where we have them, otherwise the English ones, labelled.
+  const german = detailData?.meanings_de;
   const definitions = useMemo(() => {
-    if (!detailData?.definitions) return [];
-    return Array.isArray(detailData.definitions) ? detailData.definitions : [];
-  }, [detailData]);
+    if (german) return german.glosses;
+    return Array.isArray(detailData?.definitions) ? detailData.definitions : [];
+  }, [detailData, german]);
+  const meaningsLabel = !german
+    ? "Bedeutungen (auf Englisch)"
+    : german.word === detailData.word
+      ? "Bedeutungen"
+      : `Bedeutungen von „${german.word}“`;
 
   if (!mounted) return null;
 
@@ -236,8 +244,8 @@ export default function WordDetailPanel({
               {/* Definitions */}
               {definitions.length > 0 && (
                 <div className="detail-section">
-                  <div className="detail-section-label">Bedeutungen</div>
-                  <ol className="definitions-list">
+                  <div className="detail-section-label">{meaningsLabel}</div>
+                  <ol className="definitions-list" lang={german ? "de" : "en"}>
                     {definitions.map((def, i) => (
                       <li key={i}>
                         <span className="def-num">{i + 1}.</span>
@@ -245,6 +253,27 @@ export default function WordDetailPanel({
                       </li>
                     ))}
                   </ol>
+                  {german && (
+                    <p className="thesaurus-credit">
+                      Aus dem{" "}
+                      <a
+                        href={`https://de.wiktionary.org/wiki/${encodeURIComponent(german.word)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        deutschen Wiktionary
+                      </a>{" "}
+                      (
+                      <a
+                        href="https://creativecommons.org/licenses/by-sa/4.0/deed.de"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        CC BY-SA 4.0
+                      </a>
+                      )
+                    </p>
+                  )}
                 </div>
               )}
 
@@ -279,6 +308,7 @@ export default function WordDetailPanel({
                       );
                     })}
                   </div>
+                  {detailData.uses_openthesaurus && <ThesaurusCredit />}
                 </div>
               )}
 

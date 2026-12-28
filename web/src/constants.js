@@ -29,13 +29,13 @@ export const METER_PATTERNS = {
 };
 
 export const SORT_MODES = [
-  { value: "balanced", label: "Ausgewogen" },
-  { value: "purity_desc", label: "Reinheit", dir: "desc" },
-  { value: "purity_asc", label: "Reinheit", dir: "asc" },
-  { value: "usefulness_desc", label: "Häufigkeit", dir: "desc" },
-  { value: "usefulness_asc", label: "Häufigkeit", dir: "asc" },
-  { value: "alpha_asc", label: "Alphabetisch", dir: "asc" },
-  { value: "alpha_desc", label: "Alphabetisch", dir: "desc" },
+  { value: "balanced", label: "Ausgewogen", phrase: "ausgewogen" },
+  { value: "purity_desc", label: "Reinheit", phrase: "nach Reinheit", dir: "desc" },
+  { value: "purity_asc", label: "Reinheit", phrase: "nach Reinheit", dir: "asc" },
+  { value: "usefulness_desc", label: "Häufigkeit", phrase: "nach Häufigkeit", dir: "desc" },
+  { value: "usefulness_asc", label: "Häufigkeit", phrase: "nach Häufigkeit", dir: "asc" },
+  { value: "alpha_asc", label: "Alphabetisch", phrase: "alphabetisch", dir: "asc" },
+  { value: "alpha_desc", label: "Alphabetisch", phrase: "alphabetisch", dir: "desc" },
 ];
 
 export const EXAMPLE_WORDS = ["Zeit", "Tag", "Schön", "Glück"];

@@ -11,20 +11,31 @@ const SECTIONS = [
   { id: "definition", label: "Definition" },
   { id: "reimarten", label: "Reimarten" },
   { id: "reimschemata", label: "Reimschemata" },
-  { id: "fazit", label: "Und das war erst der Anfang" },
+  { id: "fazit", label: "Weitere Spielarten" },
 ];
 
-// A real, attributed verse with per-line rhyme-scheme tags.
-// `lines` is an array of [text, schemeLetter] pairs.
+// Marks the rhyming part of a word in the colour of its scheme letter.
+function Reim({ letter = "A", children }) {
+  return (
+    <span className={`reim-mark is-${letter.toLowerCase()}`}>{children}</span>
+  );
+}
+
+// A real, attributed verse with per-line rhyme-scheme tags. `lines` is an array
+// of [textBeforeRhyme, rhymingPart, textAfterRhyme, schemeLetter].
 function VerseCard({ lines, author, work }) {
   return (
     <figure className="wissen-verse">
-      {lines.map(([text, letter], i) => (
+      {lines.map(([before, rhyme, after, letter], i) => (
         <div className="wissen-verse-line" key={i}>
           <span className={`wissen-rhyme-tag is-${letter.toLowerCase()}`}>
             {letter}
           </span>
-          <span>{text}</span>
+          <span>
+            {before}
+            <Reim letter={letter}>{rhyme}</Reim>
+            {after}
+          </span>
         </div>
       ))}
       <figcaption className="wissen-verse-cite">
@@ -43,12 +54,11 @@ export default function ReimenPage() {
           <Link to="/wissenswelt" className="wissen-breadcrumb">
             ← Wissenswelt
           </Link>
-          <span className="wissen-kicker">Wissenswelt · Grundlagen</span>
           <h1>Was ist ein Reim?</h1>
           <p className="wissen-lead">
-            Die Kunst des Gleichklangs – von der nüchternen Definition über die
-            Reimarten bis zu den Schemata, nach denen Dichter seit Jahrhunderten
-            ihre Zeilen sortieren.
+            Erst die nüchterne Definition, dann die Reimarten und zum Schluss
+            die Schemata, nach denen Dichter seit Jahrhunderten ihre Zeilen
+            sortieren.
           </p>
         </header>
 
@@ -57,40 +67,43 @@ export default function ReimenPage() {
         <p>
           Ein Reim entsteht, wenn zwei Wörter oder Versenden ab dem letzten{" "}
           <strong>betonten Vokal</strong> gleich oder sehr ähnlich klingen.
-          Alles davor – der sogenannte <em>Anlaut</em> – darf verschieden sein.
+          Alles davor, der sogenannte <em>Anlaut</em>, darf verschieden sein.
         </p>
         <p>
-          Die Wörter <em>„Stein"</em> [ʃtaɪ̯n] und <em>„Wein"</em> [vaɪ̯n] reimen
+          Die Wörter <em>„Stein“</em> [ʃtaɪ̯n] und <em>„Wein“</em> [vaɪ̯n] reimen
           sich, weil beide ab dem Vokal <em>aɪ̯</em> identisch klingen. Der
-          Anlaut (<em>ʃt-</em> vs. <em>v-</em>) ist verschieden – genau das
-          macht es zum Reim und nicht zur Wiederholung.
+          Anlaut (<em>ʃt-</em> und <em>v-</em>) ist verschieden, sonst wäre es
+          bloß eine Wiederholung.
         </p>
         <p>
-          Reimwelt arbeitet auf dieser Lautebene: Nicht die Buchstaben, sondern
-          die IPA-Zeichen entscheiden darüber, ob zwei Wörter reimen.
+          Reimwelt prüft das anhand der IPA-Zeichen. Wie ein Wort geschrieben
+          wird, spielt keine Rolle.
         </p>
 
         {/* ── Reimarten ── */}
         <h2 id="reimarten">Reimarten</h2>
 
         <h3>Reiner Reim</h3>
-        <p>
-          Die Laute ab dem betonten Vokal sind identisch. Der klassische,
-          saubere Gleichklang.
-        </p>
+        <p>Die Laute ab dem betonten Vokal sind identisch.</p>
         <div className="wissen-examples">
           <div className="wissen-example-row">
-            <span className="wissen-example-word">Stein / Wein</span>
+            <span className="wissen-example-word">
+              St<Reim>ein</Reim> / W<Reim>ein</Reim>
+            </span>
             <span className="wissen-example-ipa">[aɪ̯n] / [aɪ̯n]</span>
             <span className="wissen-example-gloss">identischer Reimteil</span>
           </div>
           <div className="wissen-example-row">
-            <span className="wissen-example-word">Licht / Gedicht</span>
+            <span className="wissen-example-word">
+              L<Reim>icht</Reim> / Ged<Reim>icht</Reim>
+            </span>
             <span className="wissen-example-ipa">[lɪçt] / [ɡədɪçt]</span>
             <span className="wissen-example-gloss">-ɪçt stimmt überein</span>
           </div>
           <div className="wissen-example-row">
-            <span className="wissen-example-word">Traum / Raum</span>
+            <span className="wissen-example-word">
+              Tr<Reim>aum</Reim> / R<Reim>aum</Reim>
+            </span>
             <span className="wissen-example-ipa">[tʁaʊ̯m] / [ʁaʊ̯m]</span>
             <span className="wissen-example-gloss">-aʊ̯m stimmt überein</span>
           </div>
@@ -98,9 +111,9 @@ export default function ReimenPage() {
 
         <h3>Unreiner Reim</h3>
         <p>
-          Die Laute sind ähnlich, aber nicht vollständig identisch. Solche Reime
-          sind in Lyrik sehr gebräuchlich und klingen natürlicher als erzwungene
-          reine Reime.
+          Die Laute sind ähnlich, aber nicht identisch. In der Lyrik kommt das
+          oft vor, und meistens klingt es natürlicher als ein erzwungener reiner
+          Reim.
         </p>
         <div className="wissen-examples">
           <div className="wissen-example-row">
@@ -128,10 +141,9 @@ export default function ReimenPage() {
 
         <h3>Reicher Reim</h3>
         <p>
-          Der Gleichklang beginnt bereits bei der <em>vorletzten</em> betonten
-          Silbe – der Reim umfasst also mindestens zwei betonte Silben. Reiche
-          Reime klingen besonders eindringlich, können aber leicht gekünstelt
-          wirken.
+          Der Gleichklang beginnt schon bei der <em>vorletzten</em> betonten
+          Silbe, der Reim umfasst also mindestens zwei betonte Silben. Das
+          klingt eindringlich, wirkt aber leicht gekünstelt.
         </p>
         <div className="wissen-examples">
           <div className="wissen-example-row">
@@ -141,7 +153,7 @@ export default function ReimenPage() {
             <span className="wissen-example-ipa">
               [ˈtuːɡəntˌʁaɪ̯çə] / [ˈjuːɡəntˌʃtʁaɪ̯çə]
             </span>
-            <span className="wissen-example-gloss">ab „-gend-" gleich</span>
+            <span className="wissen-example-gloss">ab „-gend-“ gleich</span>
           </div>
           <div className="wissen-example-row">
             <span className="wissen-example-word">
@@ -151,7 +163,7 @@ export default function ReimenPage() {
               [ˈdʁyːbɐ ˈheːbən] / [ˈdʁyːbɐ ˈleːbən]
             </span>
             <span className="wissen-example-gloss">
-              „drüber" komplett gleich + -eːbən
+              „drüber“ komplett gleich + -eːbən
             </span>
           </div>
           <div className="wissen-example-row">
@@ -161,20 +173,19 @@ export default function ReimenPage() {
             <span className="wissen-example-ipa">
               [ˌapɡəˈʃʁiːbən] / [ˌanɡəˈtʁiːbən]
             </span>
-            <span className="wissen-example-gloss">ab „-ge-" gleich</span>
+            <span className="wissen-example-gloss">ab „-ge-“ gleich</span>
           </div>
         </div>
 
         <h3>Rührender Reim</h3>
         <p>
-          Der Gleichklang beginnt <em>vor</em> der letzten betonten Silbe – der
-          Anlaut der Reimsilbe ist in beiden Wörtern gleich. Das schafft einen
-          besonders engen Gleichklang, der oft wie ein Echo klingt.
+          Der Gleichklang beginnt <em>vor</em> dem letzten betonten Vokal, der
+          Anlaut der Reimsilbe ist also in beiden Wörtern gleich. Das klingt oft
+          wie ein Echo.
         </p>
         <p>
-          Die genaue Abgrenzung zum Reichen Reim ist in der Forschung nicht
-          einheitlich; manche Quellen setzen die Begriffe gleich, andere
-          unterscheiden.
+          Vom reichen Reim wird er nicht überall gleich abgegrenzt; manchmal
+          werden beide Begriffe auch gleichgesetzt.
         </p>
         <div className="wissen-examples">
           <div className="wissen-example-row">
@@ -186,7 +197,7 @@ export default function ReimenPage() {
             <span className="wissen-example-word">blieben / lieben</span>
             <span className="wissen-example-ipa">[ˈbliːbən] / [ˈliːbən]</span>
             <span className="wissen-example-gloss">
-              „lieben" komplett in „blieben" enthalten
+              „lieben“ komplett in „blieben“ enthalten
             </span>
           </div>
         </div>
@@ -194,46 +205,43 @@ export default function ReimenPage() {
         <h3>Augenreim</h3>
         <p>
           Wörter, die sich im Schriftbild reimen, aber phonetisch nicht
-          übereinstimmen. Im Deutschen relativ selten; im Englischen häufiger
-          (z. B. <em>„love / move"</em> [lʌv] / [muːv] – <em>Englisch</em>).
+          übereinstimmen. Im Deutschen relativ selten; im Englischen häufiger (
+          <em>„love / move“</em>, [lʌv] / [muːv]).
         </p>
         <p>
-          Da Reimwelt auf Lautebene arbeitet, werden Augenreime{" "}
-          <strong>nicht als Reime gewertet</strong>. Das ist ein Feature, kein
-          Bug: Ein Gleichklang, der sich nur liest, aber nicht hört, ist kein
-          Reim.
+          Reimwelt wertet Augenreime <strong>nicht als Reime</strong>, weil man
+          sie nur sieht und nicht hört.
         </p>
 
         {/* ── Reimschemata ── */}
         <h2 id="reimschemata">Reimschemata</h2>
         <p>
           Reimschemata beschreiben, wie die Reime in einer Strophe angeordnet
-          sind. Jeder Buchstabe steht für einen eigenen Klang – und damit du dir
-          nichts merken musst, kommen die Beispiele hier von Leuten, die das
-          Reimen erwiesenermaßen beherrschten.
+          sind. Jeder Buchstabe steht für einen eigenen Klang. Die Beispiele
+          kommen von Leuten, die das Reimen erwiesenermaßen beherrschten.
         </p>
 
         <h3>Paarreim (AABB)</h3>
         <p>Je zwei aufeinanderfolgende Zeilen reimen sich.</p>
         <VerseCard
           lines={[
-            ["Mancher gibt sich viele Müh,", "A"],
-            ["mit dem lieben Federvieh;", "A"],
-            ["einesteils der Eier wegen,", "B"],
-            ["welche diese Vögel legen.", "B"],
+            ["Mancher gibt sich viele M", "üh", ",", "A"],
+            ["mit dem lieben Federv", "ieh", ";", "A"],
+            ["einesteils der Eier w", "egen", ",", "B"],
+            ["welche diese Vögel l", "egen", ".", "B"],
           ]}
           author="Wilhelm Busch"
           work="Max und Moritz"
         />
 
         <h3>Kreuzreim (ABAB)</h3>
-        <p>Gerade und ungerade Zeilen reimen sich abwechselnd.</p>
+        <p>Die erste Zeile reimt auf die dritte, die zweite auf die vierte.</p>
         <VerseCard
           lines={[
-            ["Es war, als hätt der Himmel", "A"],
-            ["die Erde still geküsst,", "B"],
-            ["dass sie im Blütenschimmer", "A"],
-            ["von ihm nur träumen müsst.", "B"],
+            ["Es war, als hätt der H", "immel", "", "A"],
+            ["die Erde still gek", "üsst", ",", "B"],
+            ["dass sie im Blütensch", "immer", "", "A"],
+            ["von ihm nur träumen m", "üsst", ".", "B"],
           ]}
           author="Joseph von Eichendorff"
           work="Mondnacht"
@@ -241,35 +249,39 @@ export default function ReimenPage() {
 
         <h3>Umarmender Reim (ABBA)</h3>
         <p>
-          Erste und vierte Zeile reimen sich, ebenso die zweite und dritte – ein
-          „eingerahmter" Reim, der die B-Zeilen regelrecht umarmt.
+          Die erste Zeile reimt auf die vierte, die zweite auf die dritte. Die
+          A-Zeilen umarmen also die B-Zeilen.
         </p>
         <VerseCard
           lines={[
-            ["Du siehst, wohin du siehst, nur Eitelkeit auf Erden.", "A"],
-            ["Was dieser heute baut, reißt jener morgen ein;", "B"],
-            ["wo itzund Städte stehn, wird eine Wiese sein,", "B"],
-            ["auf der ein Schäferskind wird spielen mit den Herden.", "A"],
+            [
+              "Du siehst, wohin du siehst, nur Eitelkeit auf ",
+              "Erden",
+              ".",
+              "A",
+            ],
+            ["Was dieser heute baut, reißt jener morgen ", "ein", ";", "B"],
+            ["wo itzund Städte stehn, wird eine Wiese s", "ein", ",", "B"],
+            [
+              "auf der ein Schäferskind wird spielen mit den H",
+              "erden",
+              ".",
+              "A",
+            ],
           ]}
           author="Andreas Gryphius"
           work="Es ist alles eitel"
         />
 
         {/* ── Fazit ── */}
-        <h2 id="fazit">Und das war erst der Anfang</h2>
+        <h2 id="fazit">Weitere Spielarten</h2>
         <p>
-          Was hier steht, kratzt lediglich an der Oberfläche. Die Reimlehre hat
-          noch dutzende Spielarten parat: den Schlagreim, den Inreim, den
-          Kehrreim, den leoninischen Reim, Reime über Strophengrenzen hinweg –
-          und das ist nur das Deutsche. Wer tiefer graben will, findet in der
-          Metrik und Stilistik ein riesiges Loch, das sehr lange nach unten
-          führt.
+          Die Reimlehre kennt noch Dutzende weitere: den Schlagreim, den Inreim,
+          den Kehrreim, den leoninischen Reim, Reime über Strophengrenzen
+          hinweg. Und das ist nur das Deutsche. Wer tiefer graben will, findet
+          in der Metrik und Stilistik ein Loch, das sehr lange nach unten führt.
         </p>
-        <p>
-          Für den Einstieg – und für das Finden von Reimpartnern – reicht das
-          Gesagte aber vollkommen aus. Dichten ist schließlich Handwerk, kein
-          Examen.
-        </p>
+        <p>Um Reimpartner zu finden, reicht das hier aber vollkommen aus.</p>
 
         {/* ── CTA ── */}
         <div className="wissen-cta-row">
@@ -287,7 +299,7 @@ export default function ReimenPage() {
               Metrum &amp; Rhythmus
             </Link>
             <Link to="/wissenswelt/ipa" className="wissen-also-link">
-              <img src={ipaIcon} alt="" /> IPA – Lautschrift
+              <img src={ipaIcon} alt="" /> IPA-Lautschrift
             </Link>
             <Link to="/wissenswelt" className="wissen-also-link">
               ← Wissenswelt

@@ -28,6 +28,24 @@ export async function searchEndings(params) {
   return res.json();
 }
 
+// Syllables, stress and rhyme part for a batch of words (poem editor).
+export async function analyzeWords(words, fallbackLang = null) {
+  const res = await fetch(`${API_BASE}/api/analyze`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ words, fallback_lang: fallbackLang }),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return (await res.json()).words;
+}
+
+// German synonyms grouped by meaning (poem editor).
+export async function fetchSynonyms(word) {
+  const res = await fetch(`${API_BASE}/api/synonyms/${encodeURIComponent(word)}`);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
 export async function fetchWordDetail(word, lang) {
   const res = await fetch(
     `${API_BASE}/api/word/${encodeURIComponent(word)}?lang=${encodeURIComponent(lang)}`,

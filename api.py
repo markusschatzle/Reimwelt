@@ -4,6 +4,8 @@ api.py — FastAPI REST server for Reimwelt.
 Endpoints:
   POST /api/rhymes       — find rhymes via rhyme_engine.find_rhymes()
   GET  /api/word/{word}  — full word detail from the DB
+  GET  /api/synonyms/{word} — German synonyms grouped by meaning
+  POST /api/analyze      — syllables, stress and rhyme part for a batch of words
 
 Run:
   uvicorn api:app --reload --port 8000
@@ -18,6 +20,7 @@ from __future__ import annotations
 import dataclasses
 import json
 import os
+import re
 import threading
 from typing import Any
 
@@ -28,6 +31,9 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
+
+from meanings import find_meanings
+from thesaurus import find_synonyms, plain_synonyms
 
 load_dotenv()
 
@@ -81,6 +87,8 @@ class RhymeRequest(BaseModel):
     stress_pattern: str | None = Field(None)
     syllable_count: int | None = Field(None, ge=1, le=20)
     limit: int = Field(50, ge=1)
+    # Rhyme from the last stress, primary or secondary (poem editor)
+    verse: bool = False
 
 
 class EndingsRequest(BaseModel):
@@ -142,6 +150,7 @@ def post_rhymes(req: RhymeRequest) -> dict[str, Any]:
             stress_pattern=req.stress_pattern,
             syllable_count=req.syllable_count,
             limit=req.limit,
+            verse=req.verse,
         )
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
@@ -151,6 +160,9 @@ def post_rhymes(req: RhymeRequest) -> dict[str, Any]:
     return {
         "query": raw["query"],
         "results": [_serialise_result(r) for r in raw["results"]],
+        "compounds": [_serialise_result(r) for r in raw["compounds"]],
+        "near": [_serialise_result(r) for r in raw["near"]],
+        "endings": [_serialise_result(r) for r in raw["endings"]],
         "meta": raw["meta"],
     }
 
@@ -169,9 +181,20 @@ SELECT
     is_abbreviation, is_ghost_word, raw_kaikki
 FROM words
 WHERE word = %(word)s AND language = %(lang)s
-ORDER BY frequency_score DESC
+-- All entries of a word share one frequency: "Haus" is the noun, not the village.
+ORDER BY frequency_score DESC, (pos IS NOT DISTINCT FROM 'name'), id
 LIMIT 1
 """
+
+
+def _base_forms(raw: Any) -> list[str]:
+    """Words this entry is a form or spelling variant of ("Häuser", "Strauss")."""
+    if isinstance(raw, str):
+        raw = json.loads(raw)
+    senses = (raw or {}).get("senses") or []
+    refs = [f for key in ("form_of", "alt_of") for s in senses for f in s.get(key) or []]
+    return [f["word"] for f in refs if f.get("word")]
+
 
 @app.get("/api/word/{word}")
 def get_word(word: str, lang: str = Query(..., min_length=2, max_length=10)) -> dict[str, Any]:
@@ -185,6 +208,12 @@ def get_word(word: str, lang: str = Query(..., min_length=2, max_length=10)) -> 
             with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
                 cur.execute(_WORD_DETAIL_SQL, {"word": word, "lang": lang})
                 row = cur.fetchone()
+            german = row is not None and lang == "de"
+            extra_synonyms = plain_synonyms(conn, word) if german else []
+            meanings = (
+                find_meanings(conn, word, row["pos"], _base_forms(row["raw_kaikki"]))
+                if german else None
+            )
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"DB query failed: {exc}") from exc
     finally:
@@ -235,7 +264,176 @@ def get_word(word: str, lang: str = Query(..., min_length=2, max_length=10)) -> 
             if ants:
                 data["antonyms"] = ants
 
+    # Wiktionary's own synonyms first, then OpenThesaurus (German only).
+    own = data.get("synonyms") or []
+    known = {(s.get("word") if isinstance(s, dict) else s) for s in own}
+    added = [w for w in extra_synonyms if w not in known]
+    if added:
+        data["synonyms"] = [*own, *added]
+    data["uses_openthesaurus"] = bool(added)
+
+    # `definitions` is always English; this is {word, glosses} in German, or None.
+    data["meanings_de"] = meanings
+
     return data
+
+
+# ---------------------------------------------------------------------------
+# GET /api/synonyms/{word}: German synonyms grouped by meaning (poem editor)
+# ---------------------------------------------------------------------------
+
+@app.get("/api/synonyms/{word}")
+def get_synonyms(word: str) -> dict[str, Any]:
+    if len(word) > 60:
+        raise HTTPException(status_code=422, detail="Word too long")
+    from rhyme_engine import get_db  # noqa: PLC0415
+
+    try:
+        with get_db() as conn:
+            return find_synonyms(conn, word)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"DB query failed: {exc}") from exc
+
+
+# ---------------------------------------------------------------------------
+# POST /api/analyze — batch lookup for the poem editor
+# ---------------------------------------------------------------------------
+
+_ANALYZE_LANGS = ("de", "en")
+# eSpeak is one subprocess per word, so cap how many a single request can start.
+_ANALYZE_MAX_ESPEAK = 12
+# Below this a word found only in the other language is treated as unknown.
+_ANALYZE_MIN_FOREIGN_FREQ = 1e-6
+# Letters with inner/outer apostrophes only. Also keeps "-x" style tokens from
+# ever reaching the eSpeak command line as options.
+_RE_POEM_WORD = re.compile(r"['\u2019]?[^\W\d_]+(?:['\u2019][^\W\d_]*)*")
+
+
+class AnalyzeRequest(BaseModel):
+    words: list[str] = Field(..., min_length=1, max_length=300)
+    # Words the lexicon doesn't know are transcribed by eSpeak in this language.
+    fallback_lang: str | None = Field(None, pattern="^(de|en)$")
+
+
+_ANALYZE_SQL = """
+SELECT word, language, ipa, stress_pattern, syllable_count, rhyme_part,
+       frequency_score, raw_kaikki->'hyphenations' AS hyphenations
+FROM words
+WHERE word = ANY(%(forms)s)
+  AND language = ANY(%(langs)s)
+  AND syllable_count > 0
+  AND is_abbreviation = FALSE
+"""
+
+
+def _spellings(token: str) -> list[str]:
+    """Spellings to try for a token, best first (verse capitalises freely)."""
+    plain = token.replace("\u2019", "'")
+    out: list[str] = []
+    for base in (plain, plain.strip("'"), plain.replace("'", "")):
+        for form in (base, base.lower(), base[:1].upper() + base[1:].lower()):
+            if form and form not in out:
+                out.append(form)
+    return out
+
+
+def _syllable_parts(hyphenations: Any, word: str, count: int) -> list[str] | None:
+    """Wiktionary's syllable breaks, if they match the word and its count."""
+    for h in hyphenations if isinstance(hyphenations, list) else []:
+        parts = h.get("parts") if isinstance(h, dict) else None
+        if parts and len(parts) == count and "".join(parts).lower() == word.lower():
+            return parts
+    return None
+
+
+def _word_info(
+    ipa: str, pattern: str, lang: str, rhyme: str | None, freq: float,
+    parts: list[str] | None,
+) -> dict[str, Any]:
+    from phonetics import extract_rhyme_part, normalize_rhyme_ipa  # noqa: PLC0415
+
+    # In verse "Voegelein" rhymes on its secondary stress ("-lein"), so also
+    # return the part from the last stress of either kind.
+    tail = extract_rhyme_part(ipa.replace("\u02cc", "\u02c8"), lang)
+    return {
+        "stress": pattern,
+        "rhyme": normalize_rhyme_ipa(rhyme, lang) if rhyme else None,
+        "tail": tail,
+        "freq": freq,
+        "parts": parts,
+    }
+
+
+@app.post("/api/analyze")
+def post_analyze(req: AnalyzeRequest) -> dict[str, Any]:
+    """
+    Look up every word in both languages. The client detects the language from
+    the whole first verse, because single words ("hat") exist in several.
+    """
+    from phonetics import (  # noqa: PLC0415
+        call_espeak, extract_rhyme_part, extract_stress_pattern,
+    )
+    from rhyme_engine import get_db  # noqa: PLC0415
+
+    tokens = [
+        w for w in dict.fromkeys(req.words)
+        if len(w) <= 60 and _RE_POEM_WORD.fullmatch(w)
+    ]
+    forms = {t: _spellings(t) for t in tokens}
+
+    by_form: dict[tuple[str, str], dict[str, Any]] = {}
+    if tokens:
+        try:
+            with get_db() as conn:
+                with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+                    cur.execute(_ANALYZE_SQL, {
+                        "forms": sorted({f for fs in forms.values() for f in fs}),
+                        "langs": list(_ANALYZE_LANGS),
+                    })
+                    for row in cur.fetchall():
+                        key = (row["word"], row["language"])
+                        best = by_form.get(key)
+                        if best is None or (
+                            (row["frequency_score"] or 0) > (best["frequency_score"] or 0)
+                        ):
+                            by_form[key] = dict(row)
+        except RuntimeError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(status_code=500, detail=f"DB query failed: {exc}") from exc
+
+    out: dict[str, dict[str, Any]] = {}
+    espeak_left = _ANALYZE_MAX_ESPEAK
+    for token in tokens:
+        entry: dict[str, Any] = {}
+        for lang in _ANALYZE_LANGS:
+            row = next(
+                (by_form[(f, lang)] for f in forms[token] if (f, lang) in by_form), None
+            )
+            if row and row["ipa"] and row["stress_pattern"]:
+                entry[lang] = _word_info(
+                    row["ipa"], row["stress_pattern"], lang, row["rhyme_part"],
+                    row["frequency_score"] or 0.0,
+                    _syllable_parts(row["hyphenations"], token, row["syllable_count"]),
+                )
+        fallback = req.fallback_lang
+        # "ohn" is a clipped German "ohne", not the rare English headword.
+        known = fallback in entry or any(
+            i["freq"] >= _ANALYZE_MIN_FOREIGN_FREQ for i in entry.values()
+        )
+        if fallback and not known and espeak_left > 0:
+            espeak_left -= 1
+            ipa = call_espeak(token.replace("\u2019", "'"), fallback)
+            pattern, count = extract_stress_pattern(ipa) if ipa else (None, 0)
+            if ipa and pattern and count:
+                entry[fallback] = _word_info(
+                    ipa, pattern, fallback,
+                    extract_rhyme_part(ipa, fallback), 0.0, None,
+                )
+        out[token] = entry
+    return {"words": out}
 
 
 # ---------------------------------------------------------------------------

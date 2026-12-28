@@ -3,13 +3,13 @@
 import React, { useState, useEffect, useRef } from "react";
 import { NavLink } from "../router.jsx";
 import ThemeToggle from "./ThemeToggle.jsx";
-const LogoSrc = "/icons/Logo.svg";
 
 const WISSEN_LINKS = [
   { to: "/wissenswelt/reimen", label: "Was ist ein Reim?" },
   { to: "/wissenswelt/homographe", label: "Homographe" },
   { to: "/wissenswelt/metrum", label: "Metrum & Rhythmus" },
-  { to: "/wissenswelt/ipa", label: "IPA – Lautschrift" },
+  { to: "/wissenswelt/gedichtformen", label: "Gedichtformen" },
+  { to: "/wissenswelt/ipa", label: "IPA-Lautschrift" },
 ];
 
 export default function Header() {
@@ -81,7 +81,9 @@ export default function Header() {
 
   return (
     <header className="header">
-      <NavLink to="/reime" className="logo">Reimwelt.de</NavLink>
+      <NavLink to="/reime" className="logo">
+        <span className="logo-mark">Reim</span>welt.de
+      </NavLink>
 
       {/* Desktop nav */}
       <nav className="header-nav" aria-label="Hauptnavigation">
@@ -96,6 +98,12 @@ export default function Header() {
           className={({ isActive }) => "nav-link" + (isActive ? " active" : "")}
         >
           Endungen
+        </NavLink>
+        <NavLink
+          to="/dichten"
+          className={({ isActive }) => "nav-link" + (isActive ? " active" : "")}
+        >
+          Dichten
         </NavLink>
 
         {/* Wissenswelt dropdown */}
@@ -180,6 +188,15 @@ export default function Header() {
               onClick={closeMenu}
             >
               Endungen
+            </NavLink>
+            <NavLink
+              to="/dichten"
+              className={({ isActive }) =>
+                "mobile-nav-link" + (isActive ? " active" : "")
+              }
+              onClick={closeMenu}
+            >
+              Dichten
             </NavLink>
             <NavLink
               to="/wissenswelt"

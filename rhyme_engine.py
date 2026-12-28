@@ -39,6 +39,7 @@ import psycopg2
 import psycopg2.extras
 import psycopg2.pool
 
+from near_rhymes import near_variants
 from phonetics import (
     ESPEAK_USEFUL_LANGS,
     call_espeak,
@@ -203,6 +204,7 @@ PHONEME_FEATURES: dict[str, list[float]] = {
     # --- Near-close ---
     "ɪ":  [0.85, 0.10, 0.0, 0.0, 0.0, 0.0],
     "ʊ":  [0.85, 0.90, 1.0, 0.0, 0.0, 0.0],
+    "ʏ":  [0.85, 0.10, 1.0, 0.0, 0.0, 0.0],
 
     # --- Close ---
     "i":  [1.00, 0.00, 0.0, 0.0, 0.0, 0.0],
@@ -305,7 +307,7 @@ _VOWEL_PHONEMES: frozenset[str] = frozenset([
     "ɛ", "ɛː", "œ", "ɜ", "ɜː", "ɔ", "ɔː", "ʌ",
     "e", "eː", "ø", "øː", "o", "oː", "ə",
     "ɚ", "ɝ",
-    "ɪ", "ʊ",
+    "ɪ", "ʊ", "ʏ",
     "i", "iː", "y", "yː", "u", "uː",
     "aɪ", "aʊ", "ɔʏ", "eɪ", "oʊ", "ɔɪ",
 ])
@@ -676,11 +678,12 @@ WHERE
       'm' || chr(809), chr(601) || 'm'),
       'r' || chr(809), chr(601) || 'r'),
       chr(331) || chr(809), chr(601) || chr(331))
-    LIKE '%%' || %(same_suffix)s
+    LIKE ANY(%(same_patterns)s)
   AND language = %(source_lang)s
 """ + _COMMON_FILTERS
 
-# Cross-language: additionally collapse ɐ→ə so DE 'aɪ̯ɐ' matches EN 'aɪə'.
+# Cross-language: additionally collapse ɐ→ə so DE 'aɪ̯ɐ' matches EN 'aɪə',
+# ɑ→a, and every r-sound to 'r' (German is stored with 'a' and 'r').
 # Matches functional index words_rhyme_cross_trgm.
 _CROSS_LANG_SQL = """
 SELECT
@@ -690,21 +693,286 @@ SELECT
 FROM words
 WHERE
   replace(replace(replace(replace(replace(
-      translate(rhyme_part, E'\\u0250\\u032F', E'\\u0259'),
+      translate(rhyme_part, 'ɐɑɹʁɾ̯', 'əarrr'),
       'n' || chr(809), chr(601) || 'n'),
       'l' || chr(809), chr(601) || 'l'),
       'm' || chr(809), chr(601) || 'm'),
       'r' || chr(809), chr(601) || 'r'),
       chr(331) || chr(809), chr(601) || chr(331))
-    LIKE '%%' || %(cross_suffix)s
+    LIKE ANY(%(cross_patterns)s)
   AND language = ANY(%(cross_langs)s)
 """ + _COMMON_FILTERS
+
+
+_CROSS_FOLD = str.maketrans("ɐɑɹʁɾ", "əarrr", "\u032F")
+
+
+# Near rhymes: the whole rhyme part equals one of the variants (idx_rhyme_lang).
+_NEAR_SQL = """
+SELECT
+    word, language, ipa, rhyme_part, frequency_score,
+    syllable_count, meter, stress_pattern, pos,
+    definitions, audio_url, is_abbreviation
+FROM words
+WHERE rhyme_part = ANY(%(parts)s)
+  AND language = %(lang)s
+""" + _COMMON_FILTERS
+
+# Below this a rhyme is not pure (floating-point slack only).
+PURE = 0.999
+NEAR_LIMIT = 150
+# Words that only share their ending with the search word rank below true near
+# rhymes.
+_ENDING_ONLY_MAX = 0.4
+
+
+# "rechtzeitig", "mündlich": eSpeak marks a second stress that nobody speaks.
+_RE_DE_LIGHT_SUFFIX = re.compile(r"(?:lich|ig|isch)$")
+# "Pfirsich" doesn't end in the word "sich".
+_NOT_A_HEAD = frozenset({"sich", "nich", "mich", "dich"})
+# Suffixes that always carry a second stress, marked in the data or not.
+_RE_DE_STRONG_SUFFIX = re.compile(r".{2}(?:heit|keit|lein|schaft|haft|tum|bar|sam)$")
+# "Motor", "Kantor", "Mediator": the unstressed Latin ending, not a "Tor" (gate)
+# as in "Eigentor", "Stadttor" or "Haustor".
+_RE_DE_LATIN_TOR = re.compile(
+    r"(?:[aeiou]|[ckp]|[^e]n|\bmen)tor$", re.IGNORECASE
+)
+_REAL_GATES = ("werktor", "parktor", "haustor")
+
+
+def _is_latin_tor(word: str) -> bool:
+    lower = word.lower()
+    if lower.endswith(_REAL_GATES) or lower.endswith(("estor", "istor", "astor")):
+        return lower.endswith(("transistor", "thyristor", "investor", "nestor", "pastor", "kastor", "castor"))
+    return bool(_RE_DE_LATIN_TOR.search(lower))
+
+
+# Other words in "-or" that are stressed further in front: "Junior", "Aggressor",
+# "Sensor", "Divisor", "Tumor". Not "Tresor", "Humor", "Major", "Matador".
+_RE_DE_LIGHT_OR = re.compile(r"(?:i|[nrs]s|[iu]s|tum|auth|aut|greg|turg|kond|tim|theod)or$")
+
+
+def _has_light_or(word: str) -> bool:
+    return _is_latin_tor(word) or bool(_RE_DE_LIGHT_OR.search(word.lower()))
+
+
+# "Sonnenschein": three syllables, the last one heavy. It carries a second stress
+# in verse, but Wiktionary often leaves the mark out.
+_RE_HEAVY_NUCLEUS = re.compile(r"(?:aɪ|aʊ|ɔʏ|[aɛeioøuy]ː)[^aɛeioøuyɪʊʏɔœəɐ]*$")
+# What can stand in front of a word without being a word (or a long enough one).
+_PREFIXES: dict[str, frozenset[str]] = {
+    "de": frozenset(
+        "ab an auf aus be bei da dar durch ein emp ent er fort ge gegen her hin hinter in los "
+        "miss mit nach neben nieder ob rum über um un unter ur ver vor weg wider wieder zer zu "
+        "zurück zusammen ei öl".split()
+    ),
+    "en": frozenset("a be by for in mid mis non on out over re to un under up".split()),
+}
+# Last parts of names whose first part is often no word: "England", "Friday".
+_NAME_HEADS: dict[str, frozenset[str]] = {
+    "de": frozenset("land burg stadt berg dorf reich stein bach feld furt heim motor".split()),
+    "en": frozenset({"day", "land", "town"}),
+}
+# Cases neither the dictionary nor the stress can settle. Extend as needed.
+_LOOK_LIKE_COMPOUNDS = frozenset("moderat akkurat konzentrat soliton feston promotor".split())
+_INTENSIFIERS = frozenset("bild blut stein tod".split())   # "bildschön", stressed on the end
+# Prefixes of the last part: "Zug|un|glück", "Gewichts|ver|lust".
+_INNER_PREFIXES = ("un", "ver", "be", "ge", "ent", "er")
+_LINKS = ("", "s", "es", "n", "en", "er", "e", "ens")
+
+
+# Rarer abbreviations are of no use in a poem: "POR" (Polizeioberrat), but not "LKW".
+_MIN_ABBREVIATION_FREQUENCY = 3e-6
+
+
+def _is_unusable(word: str, frequency: float, is_abbreviation: bool) -> bool:
+    """Nothing to put into a poem: "vor-", "-or", "dor.", "POR"."""
+    word = word.strip()
+    return (
+        word.startswith("-") or word.endswith(("-", "."))
+        or is_abbreviation and frequency < _MIN_ABBREVIATION_FREQUENCY
+    )
+
+
+def _second_rhyme(
+    word: str, ipa: str | None, lang: str | None, stress: str | None, pos: str | None,
+) -> str:
+    """
+    Rhyme part from the last stress of either kind: "ɛrtsən" for "Kopfschmerzen".
+    Empty if the word has no second stress to rhyme on.
+    """
+    if not ipa:
+        return ""
+    ipa = clean_ipa(ipa)
+    # "Handarbeit" ends like "Arbeit", which is stressed on "Ar-", marked or not.
+    if lang == "de" and (_has_light_or(word) or word.lower().endswith("arbeit")):
+        return ""
+    if lang == "de" and _RE_DE_STRONG_SUFFIX.search(word):
+        return extract_rhyme_part(ipa.replace("\u02c8", ""), lang) or ""   # last syllable
+    if ipa.rfind("\u02cc") > ipa.rfind("\u02c8"):
+        if lang == "de" and pos in ("adj", "adv") and _RE_DE_LIGHT_SUFFIX.search(word):
+            return ""
+        return extract_rhyme_part(ipa.replace("\u02cc", "\u02c8"), lang) or ""
+    if lang == "de" and (stress or "").endswith("100"):
+        heavy = _RE_HEAVY_NUCLEUS.search(normalize_rhyme_ipa(ipa, lang))
+        return heavy.group(0) if heavy else ""
+    return ""
+
+
+def _sounds(ipa: str | None, lang: str) -> str:
+    """The whole word in rhyme notation, without stress marks."""
+    return normalize_rhyme_ipa(re.sub("[\u02c8\u02cc ]", "", clean_ipa(ipa or "")), lang)
+
+
+def _compound_head(word: str, ipa: str | None, pos: str | None, heads: dict[str, set[str]]) -> str:
+    """
+    The longest of *heads* that the German *word* ends in, by spelling and by
+    sound: "stück" for "Frühstück". The transcriptions mark the second stress of
+    a compound only now and then, so this doesn't rely on it. *heads* maps
+    lower-case words to their _sounds().
+    """
+    lower = word.lower()
+    if pos in ("adj", "adv") and _RE_DE_LIGHT_SUFFIX.search(lower):
+        return ""   # "politisch" is no "Tisch"
+    if _has_light_or(lower):
+        return ""
+    if lower.endswith("isch") and not lower.endswith(("fisch", "tisch", "gemisch")):
+        return ""   # "Sumerisch"
+    sounds = _sounds(ipa, "de")
+    for i in range(2, len(lower) - 2):
+        if not re.search("[aeiouyäöü]", lower[:i]):
+            continue
+        if lower[i:] not in _NOT_A_HEAD and any(s and s != sounds and sounds.endswith(s) for s in heads.get(lower[i:], ())):
+            return lower[i:]
+    return ""
+
+
+def _search_word_tail(cur: Any, word: str, ipa: str | None, pos: str | None) -> str:
+    """Rhyme part of the last word in a German compound without a second stress mark."""
+    ends = [word.lower()[i:] for i in range(2, len(word) - 2)]
+    if not ends or not ipa:
+        return ""
+    cur.execute(
+        """
+        SELECT word, ipa, rhyme_part FROM words
+        WHERE word = ANY(%(forms)s) AND language = 'de' AND is_ghost_word = FALSE
+          AND is_abbreviation = FALSE AND pos IS DISTINCT FROM 'name'
+          AND ipa IS NOT NULL AND rhyme_part IS NOT NULL
+        ORDER BY frequency_score DESC
+        """,
+        {"forms": ends + [e.capitalize() for e in ends]},
+    )
+    heads: dict[str, set[str]] = {}
+    parts: dict[str, str] = {}
+    for r in cur.fetchall():
+        heads.setdefault(r["word"].lower(), set()).add(_sounds(r["ipa"], "de"))
+        parts.setdefault(r["word"].lower(), normalize_rhyme_ipa(r["rhyme_part"], "de"))
+    return parts.get(_compound_head(word, ipa, pos, heads), "")
+
+
+_DIPHTHONGS = ("aɪ", "aʊ", "ɔʏ", "ɔɪ", "eɪ", "oʊ", "əʊ")
+
+
+def _splits_diphthong(part: str, suffixes: set[str]) -> bool:
+    """True if a suffix matches only the second half of a diphthong: "ʏk" in "tsɔʏk" (Zeug)."""
+    hits = [x for x in suffixes if x and part.endswith(x)]
+    return bool(hits) and all(
+        part[:-len(x)][-1:] + x[0] in _DIPHTHONGS for x in hits
+    )
+
+
+def _is_known_part(part: str, lang: str, known: set[str]) -> bool:
+    """Is *part* a word (with or without a linking "-s-" etc.) or made of prefixes?"""
+    part = part.strip("-")
+    prefixes = _PREFIXES.get(lang, frozenset())
+    if part in prefixes or any(
+        part.endswith(link) and part[:len(part) - len(link)] in known for link in _LINKS
+    ):
+        return True
+    if lang == "de" and any(
+        part.endswith(p) and len(part) > len(p) + 2
+        and any(
+            part[:-len(p)].endswith(link) and part[:len(part) - len(p) - len(link)] in known
+            for link in _LINKS
+        )
+        for p in _INNER_PREFIXES
+    ):
+        return True
+    return any(   # "aufzu|stehen", "un|ver|ständlich"
+        part.startswith(p) and part != p and _is_known_part(part[len(p):], lang, known)
+        for p in prefixes
+    )
+
+
+def _known_parts(cur: Any, words: list[str], base: str, lang: str) -> set[str]:
+    """Which first parts of *words* (all ending in *base*) are words, in lower case."""
+    stems: set[str] = set()
+    for w in words:
+        part = w.lower()[:-len(base)].strip("-")
+        starts = [0] + [len(p) for p in _PREFIXES.get(lang, ()) if part.startswith(p)]
+        ends = [len(part)] + [len(part) - len(p) for p in _INNER_PREFIXES if part.endswith(p)]
+        for link in _LINKS:
+            for end in ends:
+                if part[:end].endswith(link):
+                    stems.update(part[i:end - len(link)] for i in starts)
+    stems = {s for s in stems if len(s) > 2}
+    if not stems:
+        return set()
+    cur.execute(
+        "SELECT DISTINCT LOWER(word) AS part FROM words WHERE word = ANY(%(forms)s) "
+        "AND language = %(lang)s AND is_ghost_word = FALSE AND is_abbreviation = FALSE",
+        {"forms": [f for s in stems for f in (s, s.capitalize())], "lang": lang},
+    )
+    return {r["part"] for r in cur.fetchall()}
+
+
+def _is_compound_of(
+    word: str, ipa: str | None, base: str, base_ipa: str | None, lang: str, known: set[str],
+) -> bool:
+    """
+    True for "Zeitraum" and "Raum": the search word with something in front. Not
+    for "Apparat" and "Rat", which only sound that way. *known* comes from
+    _known_parts().
+    """
+    lower, base = word.lower(), base.lower()
+    if (
+        not ipa or not base_ipa or lower == base or not lower.endswith(base)
+        or lower in _LOOK_LIKE_COMPOUNDS
+    ):
+        return False
+    sounds, end = _sounds(ipa, lang), _sounds(base_ipa, lang)
+    if not end or not sounds.endswith(end):
+        return False
+    rest, part = sounds[:-len(end)], lower[:-len(base)]
+    if not any(is_vowel_at(rest, i)[0] for i in range(len(rest))):
+        return False   # "zwar" and "war"
+    if is_vowel_at(end, 0)[0] and len(part.strip("-")) < 4 and not (
+        rest[-1] == "ː" or is_vowel_at(rest, len(rest) - 1)[0]
+    ):
+        return False   # "allein" and "ein"
+    if part.endswith("-") or base in _NAME_HEADS.get(lang, ()):
+        return True   # "NS-Zeit", "Wembley-Tor": the hyphen says so
+    if lang == "de":
+        if base == "tor" and _is_latin_tor(lower):
+            return False
+        if base in ("tisch", "ich") and word[0].islower():
+            return False   # "dramatisch"
+        before, stressed, _ = clean_ipa(ipa).rpartition("\u02c8")
+        if (
+            ipa.strip()[0] in "/["   # eSpeak often puts the stress of compounds wrong
+            and stressed and "\u02cc" not in before and len(_sounds(before, lang)) >= len(rest)
+            and part not in _PREFIXES["de"] | _INTENSIFIERS and part.strip("-") == part
+            and not any(part.startswith(p) and _is_known_part(part[len(p):], lang, set())
+                        for p in _PREFIXES["de"] if part != p)
+        ):
+            return False   # "Kanton", "moderat": stressed on the end, so no compound
+    return _is_known_part(part, lang, known)
 
 
 def _fetch_candidates(
     conn: psycopg2.extensions.connection,
     rhyme_part: str,
-    rhyme_suffix: str,
+    rhyme_suffixes: set[str],
     search_word: str,
     source_lang: str,
     target_langs: list[str],
@@ -721,10 +989,9 @@ def _fetch_candidates(
     uses the appropriate functional GIN index (no CASE branch hiding the
     predicate from the planner).
     """
-    # Mirror the SQL translate() calls in Python to build the LIKE suffixes.
-    # Same-language: delete ̯ (U+032F). Cross-language: also collapse ɐ→ə.
-    same_suffix = rhyme_suffix.translate({ord("̯"): None})
-    cross_suffix = rhyme_suffix.translate({ord("ɐ"): "ə", ord("̯"): None})
+    # Mirror the SQL translate() calls in Python to build the LIKE patterns.
+    same_patterns = ["%" + x.replace("\u032F", "") for x in rhyme_suffixes]
+    cross_patterns = ["%" + x.translate(_CROSS_FOLD) for x in rhyme_suffixes]
 
     same_langs  = [l for l in target_langs if l == source_lang]
     cross_langs = [l for l in target_langs if l != source_lang]
@@ -743,7 +1010,7 @@ def _fetch_candidates(
         if same_langs:
             cur.execute(_SAME_LANG_SQL, {
                 **common,
-                "same_suffix": same_suffix,
+                "same_patterns": same_patterns,
                 "source_lang": source_lang,
             })
             rows.extend(dict(r) for r in cur.fetchall())
@@ -751,7 +1018,7 @@ def _fetch_candidates(
         if cross_langs:
             cur.execute(_CROSS_LANG_SQL, {
                 **common,
-                "cross_suffix": cross_suffix,
+                "cross_patterns": cross_patterns,
                 "cross_langs":  cross_langs,
                 "source_lang":  source_lang,  # unused in SQL but keeps params consistent
             })
@@ -798,6 +1065,7 @@ def find_rhymes(
     min_frequency: float | None = None,
     include_multiword: bool = False,
     limit: int = DEFAULT_LIMIT,
+    verse: bool = False,
 ) -> dict[str, Any]:
     """
     Find rhymes for *word* across one or more languages.
@@ -826,13 +1094,20 @@ def find_rhymes(
         Include multi-word expressions.
     limit:
         Maximum number of results to return.
+    verse:
+        Rhyme from the last stress of either kind, as at the end of a verse:
+        "aufgegangen" rhymes on "-gangen" there, not on its main stress "auf-".
 
     Returns
     -------
     dict with keys:
         'query'   — { word, source_lang, rhyme_part, ipa }
-        'results' — list of RhymeResult dicts (sorted by combined_score)
-        'meta'    — { total_found, threshold_used, espeak_used }
+        'results' — pure rhymes only, sorted by combined_score
+        'compounds' — words that contain the search word ("Unglück" for "Glück")
+        'near'    — near rhymes: other sounds, same stress (at most NEAR_LIMIT)
+        'endings' — same last syllable, but stressed elsewhere: "Diktator" for "Tor"
+                    (at most NEAR_LIMIT)
+        'meta'    — { total_found, compounds_found, near_found, endings_found, threshold_used, espeak_used }
     """
     espeak_used = False
 
@@ -843,7 +1118,7 @@ def find_rhymes(
         with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
             cur.execute(
                 """
-                SELECT ipa, rhyme_part
+                SELECT ipa, rhyme_part, stress_pattern, pos
                 FROM words
                 WHERE word = %(word)s AND language = %(lang)s
                 ORDER BY frequency_score DESC
@@ -858,7 +1133,7 @@ def find_rhymes(
             if row is None:
                 cur.execute(
                     """
-                    SELECT ipa, rhyme_part
+                    SELECT ipa, rhyme_part, stress_pattern, pos
                     FROM words
                     WHERE LOWER(word) = LOWER(%(word)s) AND language = %(lang)s
                     ORDER BY frequency_score DESC
@@ -893,6 +1168,17 @@ def find_rhymes(
                 search_rhyme_part = extract_rhyme_part(espeak_ipa, source_lang)
                 espeak_used = True
 
+        def verse_part(ipa: str | None, lang: str | None) -> str | None:
+            if not verse or not ipa or "\u02cc" not in ipa:
+                return None
+            return extract_rhyme_part(ipa.replace("\u02cc", "\u02c8"), lang)
+
+        # Also match the notation stored in the DB, so that searches keep working
+        # while rows have not been migrated to the current normalisation yet.
+        stored_part = row["rhyme_part"] if row and not verse else None
+
+        search_rhyme_part = verse_part(search_ipa, source_lang) or search_rhyme_part
+
         if not search_rhyme_part:
             return {
                 "query": {
@@ -902,8 +1188,14 @@ def find_rhymes(
                     "ipa": search_ipa,
                 },
                 "results": [],
+                "compounds": [],
+                "near": [],
+                "endings": [],
                 "meta": {
                     "total_found": 0,
+                    "compounds_found": 0,
+                    "near_found": 0,
+                    "endings_found": 0,
                     "threshold_used": None,
                     "espeak_used": espeak_used,
                 },
@@ -917,38 +1209,118 @@ def find_rhymes(
         # ----------------------------------------------------------------
         # Step 4 — fetch candidates
         # ----------------------------------------------------------------
-        search_rhyme_suffix = _minimal_suffix(search_rhyme_part)
+        search_rhyme_suffixes = {
+            _minimal_suffix(part) for part in (search_rhyme_part, stored_part) if part
+        }
 
         # Use the caller-supplied frequency floor, or fetch everything and
         # rely on combined_score for ranking.
         effective_threshold: float = min_frequency if min_frequency is not None else 0.0
         candidates = _fetch_candidates(
-            conn, search_rhyme_part, search_rhyme_suffix, word, source_lang, target_langs,
+            conn, search_rhyme_part, search_rhyme_suffixes, word, source_lang, target_langs,
             include_multiword,
             meter, stress_pattern, syllable_count,
             effective_threshold,
         )
         threshold_used = effective_threshold
 
+        # Near rhymes that the suffix search above can't see: other sounds.
+        near_similarity: dict[tuple[str, str], float] = {}
+        near_rows: list[dict[str, Any]] = []
+        with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+            for lang in target_langs:
+                variants = near_variants(search_rhyme_part, source_lang, lang)
+                near_similarity.update({(lang, p): v for p, v in variants.items()})
+                cur.execute(_NEAR_SQL, {
+                    "parts": list(variants),
+                    "lang": lang,
+                    "include_multiword": include_multiword,
+                    "meter": meter,
+                    "stress_pattern": stress_pattern,
+                    "syllable_count": syllable_count,
+                    "min_frequency": effective_threshold,
+                    "search_word": word,
+                })
+                near_rows.extend(dict(r) for r in cur.fetchall())
+
         # ----------------------------------------------------------------
         # Step 5 & 6 — purity scoring and combined score
         # ----------------------------------------------------------------
         results: list[RhymeResult] = []
-        for c in candidates:
-            if _RE_WORD_HAS_DIGIT.search(c["word"]):
+        compounds: list[RhymeResult] = []
+        near: list[RhymeResult] = []
+        endings: list[RhymeResult] = []
+        search_tail = _second_rhyme(
+            word, search_ipa, source_lang, row["stress_pattern"] if row else None,
+            row["pos"] if row else None,
+        )
+        if not search_tail and source_lang == "de":
+            with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+                search_tail = _search_word_tail(cur, word, search_ipa, row["pos"] if row else None)
+        with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+            known = _known_parts(cur, [
+                c["word"] for c in candidates
+                if c["language"] == source_lang and c["word"].lower().endswith(word.lower())
+            ], word, source_lang)
+        # Same ending but no pure rhyme so far; decided once all pure rhymes are known.
+        undecided: list[tuple[RhymeResult, float]] = []
+        heads: dict[str, set[str]] = {}
+
+        def comparable(part: str, lang: str | None) -> str:
+            return part if lang == source_lang else part.translate(_CROSS_FOLD)
+
+        for c, from_variants in [(c, False) for c in candidates] + [(c, True) for c in near_rows]:
+            if _RE_WORD_HAS_DIGIT.search(c["word"]) or _is_unusable(
+                c["word"], c["frequency_score"] or 0.0, bool(c.get("is_abbreviation"))
+            ):
                 continue
-            cand_rhyme = normalize_rhyme_ipa(c["rhyme_part"] or "", c.get("language"))
-            purity = rhyme_part_similarity(search_rhyme_part, cand_rhyme)
-            if purity == 0.0:
+            cand_part = verse_part(c["ipa"], c.get("language")) or c["rhyme_part"] or ""
+            cand_rhyme = normalize_rhyme_ipa(cand_part, c.get("language"))
+            if not from_variants and _splits_diphthong(cand_rhyme, search_rhyme_suffixes):
                 continue
+            if c.get("language") == source_lang:
+                purity = rhyme_part_similarity(search_rhyme_part, cand_rhyme)
+            else:
+                # e.g. German aː and English ɑː are the same vowel in two traditions
+                purity = rhyme_part_similarity(
+                    search_rhyme_part.translate(_CROSS_FOLD), cand_rhyme.translate(_CROSS_FOLD)
+                )
+            ending_only = False
+            is_pure = purity >= PURE
+            is_compound = c["language"] == source_lang and _is_compound_of(
+                c["word"], c["ipa"], word, search_ipa, source_lang, known
+            )
+            if is_compound:
+                is_pure, purity = False, max(purity, 0.9)
+            elif from_variants and not is_pure:
+                purity = near_similarity.get((c["language"], c["rhyme_part"]), 0.0)
+            elif not is_pure:
+                # "Kopfschmerzen" rhymes purely with "Herzen" on its second stress.
+                lang = c.get("language")
+                tail = _second_rhyme(c["word"], c["ipa"], lang, c["stress_pattern"], c["pos"])
+                same_tail = bool({comparable(tail, lang), comparable(cand_rhyme, lang)} & {
+                    comparable(search_rhyme_part, lang), comparable(search_tail, lang),
+                } - {""})
+                if same_tail:
+                    is_pure, purity = True, max(purity, 0.9)
+                else:
+                    ending_only = True
+                    # 0 means another first vowel ("Arbeit" and "Zeit"): still the same ending
+                    purity = max(0.1, min(purity, _ENDING_ONLY_MAX))
             freq = c["frequency_score"] or 0.0
-            combined = _combined_score(purity, freq, sort_mode)
+            penalty = 1.0
             if c.get("language") == "en":
-                combined *= _word_form_penalty(c["word"])
+                penalty *= _word_form_penalty(c["word"])
             if c.get("language") == "de":
-                combined *= _german_word_form_penalty(c["word"])
+                penalty *= _german_word_form_penalty(c["word"])
             if c.get("is_abbreviation") or c["word"].strip().endswith("."):
-                combined *= 0.01
+                penalty *= 0.01
+            combined = _combined_score(purity, freq, sort_mode) * penalty
+            if (
+                is_pure and c["language"] == "de" and "-" not in c["word"] and len(c["word"]) > 2
+                and c["pos"] != "name" and not c.get("is_abbreviation")
+            ):
+                heads.setdefault(c["word"].lower(), set()).add(_sounds(c["ipa"], "de"))
 
             raw_defs = c["definitions"]
             if isinstance(raw_defs, str):
@@ -961,7 +1333,7 @@ def find_rhymes(
             else:
                 defs = []
 
-            results.append(
+            result = (
                 RhymeResult(
                     word=c["word"],
                     language=c["language"],
@@ -978,13 +1350,51 @@ def find_rhymes(
                     audio_url=c["audio_url"],
                 )
             )
+            if ending_only and c["language"] == "de":
+                undecided.append((result, penalty))
+            else:
+                (
+                    compounds if is_compound else results if is_pure
+                    else endings if ending_only else near
+                ).append(result)
+
+        # "Kroatisch" is the adjective "kroatisch" as a noun, not a kind of "Tisch".
+        adjectives = {
+            r.word.lower() for r, _ in undecided
+            if r.pos in ("adj", "adv") and _RE_DE_LIGHT_SUFFIX.search(r.word)
+        }
+        for result, penalty in undecided:
+            if result.word.lower() not in adjectives and _compound_head(result.word, result.ipa, result.pos, heads):
+                result.purity_score = 0.9
+                result.combined_score = penalty * _combined_score(
+                    0.9, result.frequency_score, sort_mode
+                )
+                results.append(result)
+            else:
+                endings.append(result)
 
         # ----------------------------------------------------------------
         # Step 7 — sort and trim
         # ----------------------------------------------------------------
         results.sort(key=lambda r: r.combined_score, reverse=True)
         total_found = len(results)
+        # A word that rhymes purely in one reading is not a near rhyme as well.
+        pure_words = {(r.word.lower(), r.language) for r in results}
         results = results[:limit]
+        compounds = [r for r in compounds if (r.word.lower(), r.language) not in pure_words]
+        compounds.sort(key=lambda r: r.combined_score, reverse=True)
+        pure_words |= {(r.word.lower(), r.language) for r in compounds}
+
+        def ranked(group: list[RhymeResult]) -> list[RhymeResult]:
+            best: dict[tuple[str, str, str], RhymeResult] = {}
+            for r in sorted(group, key=lambda r: r.combined_score, reverse=True):
+                if (r.word.lower(), r.language) not in pure_words:
+                    best.setdefault((r.word, r.language, r.pos), r)
+            pure_words.update((r.word.lower(), r.language) for r in best.values())
+            return list(best.values())
+
+        near = ranked(near)
+        endings = ranked(endings)
 
         return {
             "query": {
@@ -994,8 +1404,14 @@ def find_rhymes(
                 "ipa": search_ipa,
             },
             "results": results,
+            "compounds": compounds[:limit],
+            "near": near[:min(limit, NEAR_LIMIT)],
+            "endings": endings[:min(limit, NEAR_LIMIT)],
             "meta": {
                 "total_found": total_found,
+                "compounds_found": len(compounds),
+                "near_found": len(near),
+                "endings_found": len(endings),
                 "threshold_used": threshold_used,
                 "espeak_used": espeak_used,
             },

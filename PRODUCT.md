@@ -28,7 +28,7 @@ Calm, precise, literary. The tool should feel like a well-designed reference boo
 
 1. **Content is the UI.** The word list is the product. Everything else — header, filters, panel — serves it. Never compete with the results.
 2. **One thing at a time.** Search → results → detail. The interface should feel linear and deliberate, not cluttered with simultaneous affordances.
-3. **Restrained brand presence.** One muted accent color, used sparingly. Background and surface carry no decorative color. Typography does the heavy lifting.
+3. **Restrained brand presence.** One color, highlighter yellow, as a fill only, for the logo, the primary action, and the syllables that rhyme. Everything else is greyscale. Typography does the heavy lifting.
 4. **Readable above all.** Body text contrast, spacing, and line-height are non-negotiable. If a font choice or color saves one line but hurts legibility, choose legibility.
 5. **Functional elegance.** Animations exist to confirm state changes (copy feedback, panel slide), not to add personality. Every interactive element has a clear visual affordance.
 

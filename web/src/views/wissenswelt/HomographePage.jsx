@@ -41,34 +41,31 @@ export default function HomographePage() {
           <Link to="/wissenswelt" className="wissen-breadcrumb">
             ← Wissenswelt
           </Link>
-          <span className="wissen-kicker">Wissenswelt · Stolpersteine</span>
           <h1>Homographe</h1>
           <p className="wissen-lead">
-            Ein Wort, zwei Aussprachen: die linguistischen Doppelgänger, die
-            gleich aussehen, aber verschieden klingen – und der Reimsuche damit
-            gehörig auf der Nase herumtanzen.
+            Homographe sehen gleich aus und klingen verschieden. Der Reimsuche
+            tanzen sie damit gehörig auf der Nase herum.
           </p>
         </header>
 
         {/* ── Definition ── */}
         <h2 id="was-sind-homographe">Was sind Homographe?</h2>
         <p>
-          Homographe sind Wörter, die identisch geschrieben, aber je nach
-          Bedeutung verschieden ausgesprochen werden.
+          Homographe sind Wörter, die gleich geschrieben, aber je nach Bedeutung
+          verschieden ausgesprochen werden.
         </p>
         <p>
-          Der Unterschied liegt oft in der <strong>Betonung</strong>: Ein
-          anderer Akzent verschiebt den Reimteil – und damit die komplette Liste
-          an Wörtern, die als Reim infrage kommen. Im Schriftbild ist davon
-          nichts zu sehen; man hört es erst, wenn man genau hinhört (oder die
-          Kreise unten vergleicht).
+          Der Unterschied liegt oft in der <strong>Betonung</strong>: Wandert
+          sie auf eine andere Silbe, verschiebt sich auch der Reimteil, und es
+          kommen ganz andere Reimwörter infrage. Im Schriftbild ist davon nichts
+          zu sehen.
         </p>
 
         {/* ── Beispiele ── */}
         <h2 id="beispiele">Beispiele aus dem Deutschen</h2>
         <p>
-          Gefüllter Kreis = betonte Silbe. Schon ein verschobener Punkt schickt
-          die beiden Lesarten in völlig verschiedene Reimgruppen.
+          Ein gefüllter Kreis steht für eine betonte Silbe, ein leerer für eine
+          unbetonte.
         </p>
 
         <h3>modern</h3>
@@ -89,11 +86,10 @@ export default function HomographePage() {
           />
         </div>
         <p>
-          Als Adjektiv betont auf der zweiten Silbe: Reimteil <em>-dɛʁn</em> →
-          reimt auf <em>intern, extern, Kern</em>. Als Verb betont auf der
-          ersten Silbe: Reimteil <em>-oːdɐn</em> → reimt auf{" "}
-          <em>lodern, fodern</em>. Etwas kann also durchaus modern <em>und</em>{" "}
-          am Modern sein – es klingt nur völlig anders.
+          Das Adjektiv ist auf der zweiten Silbe betont und reimt auf{" "}
+          <em>intern, extern, Kern</em>. Das Verb ist auf der ersten betont und
+          reimt auf <em>lodern</em>. Etwas kann also durchaus modern{" "}
+          <em>und</em> am Modern sein.
         </p>
 
         <h3>Tenor</h3>
@@ -114,11 +110,10 @@ export default function HomographePage() {
           />
         </div>
         <p>
-          Der Inhalt-„Tenor" reimt auf <em>Mentor, Viktor, Sponsor</em>{" "}
-          (Betonung vorne). Der Sänger-„Tenor" reimt auf{" "}
-          <em>Komfort, Tresor, hervor</em> (Betonung hinten) – zwei Wörter, die
-          nicht einmal miteinander reimen, obwohl sie sich buchstabengleich
-          gegenüberstehen.
+          Der Inhalt-„Tenor“ reimt auf <em>Mentor, Viktor, Sponsor</em>{" "}
+          (Betonung vorne). Der Sänger-„Tenor“ reimt auf{" "}
+          <em>Komfort, Tresor, hervor</em> (Betonung hinten). Die beiden reimen
+          nicht einmal aufeinander.
         </p>
 
         <h3>umfahren</h3>
@@ -139,33 +134,31 @@ export default function HomographePage() {
           />
         </div>
         <p>
-          Das vielleicht folgenreichste Homograph der Straßenverkehrsordnung:
           Betont man die erste Silbe (<em>úmfahren</em>), fährt man jemanden um.
-          Betont man die zweite (<em>umfáhren</em>), fährt man höflich drumherum
-          – ein für den Fußgänger durchaus relevanter Unterschied. Die Betonung
-          verschiebt auch den Reimteil: <em>umfáhren</em> reimt sauber ab{" "}
-          <em>-aːʁən</em> auf <em>fahren, Scharen, sparen</em>; bei{" "}
-          <em>úmfahren</em> wandert die Betonung nach vorn und lässt kaum einen
-          Reimpartner übrig.
+          Betont man die zweite (<em>umfáhren</em>), fährt man höflich
+          drumherum, ein für den Fußgänger durchaus relevanter Unterschied. Auch
+          die Reime ändern sich: <em>umfáhren</em> reimt auf{" "}
+          <em>fahren, Scharen, sparen</em>; bei <em>úmfahren</em> bleibt kaum
+          ein Reimpartner übrig.
         </p>
 
         {/* ── Auswirkung ── */}
         <h2 id="auswirkung">Auswirkung auf die Reimsuche</h2>
-        <p>Reimwelt kann pro Wort nur eine IPA-Transkription speichern.</p>
         <p>
-          Bei Homographen wird in der Regel die häufigere oder in Wiktionary
-          zuerst eingetragene Aussprache verwendet – die andere Variante fehlt.
-          Suchst du also nach Reimen auf <em>„modern"</em> in seiner verbalen
-          Bedeutung (verrotten), bekommst du möglicherweise trotzdem die
-          Reimgruppe des Adjektivs serviert. Oder umgekehrt.
+          {" "}
+          Reimwelt kann pro Wort nur eine IPA-Transkription speichern. Bei
+          Homographen ist das in der Regel die häufigere oder die in Wiktionary
+          zuerst eingetragene Aussprache. Die andere fehlt. Suchst du also Reime
+          auf <em>„modern“</em> im Sinne von verrotten, bekommst du
+          möglicherweise trotzdem die Reime des Adjektivs serviert. Oder
+          umgekehrt.
         </p>
 
         <div className="wissen-callout">
           <p>
-            <strong>Workaround:</strong> Wenn du ein Homograph vermutest, suche
-            einfach nach einem eindeutigen Wort aus der gewünschten Reimgruppe.
-            Gibst du <em>„intern"</em> statt <em>„modern"</em> ein, erhältst du
-            zuverlässig alle Wörter auf <em>-dɛʁn</em>.
+            So kommst du trotzdem ans Ziel: Suche nach einem eindeutigen Wort,
+            das so klingt wie das gemeinte. Mit <em>„intern“</em> statt{" "}
+            <em>„modern“</em> bekommst du die Reime auf <em>-ɛʁn</em>.
           </p>
         </div>
 
@@ -173,30 +166,28 @@ export default function HomographePage() {
         <h2 id="erkennen">Woran erkennst du ein Homograph?</h2>
         <ul>
           <li>
-            Das Wort hat zwei klar verschiedene <strong>Bedeutungen</strong>{" "}
-            oder Wortarten (etwa Verb und Adjektiv).
+            Das Wort hat zwei klar verschiedene Bedeutungen oder Wortarten, etwa
+            Verb und Adjektiv.
           </li>
           <li>
-            Die Ergebnisse wirken <strong>„falsch"</strong> – die Reime passen
-            nicht zu der Aussprache, die du im Kopf hast.
+            Die Reime passen nicht zu der Aussprache, die du im Kopf hast.
           </li>
           <li>
-            Im <strong>Detailpanel</strong> (Klick auf das <InfoIcon />
-            -Symbol bei einem Treffer) siehst du die gespeicherte IPA. Stimmt
-            sie nicht mit deiner Aussprache überein, liegt ein Homograph vor.
+            Die gespeicherte IPA ist eine andere als deine. Du findest sie im
+            Detailpanel, wenn du bei einem Treffer auf das <InfoIcon />
+            -Symbol klickst.
           </li>
         </ul>
 
         {/* ── IPA-Verbindung ── */}
         <h2 id="ipa-fehler">Zusammenhang mit IPA-Fehlern</h2>
         <p>
-          Homographe sind eine der häufigsten Ursachen für überraschende
-          Ergebnisse – aber nicht die einzige. Automatisch erzeugte
-          IPA-Transkriptionen können auch bei eindeutigen Wörtern danebenliegen,
-          besonders bei Fremdwörtern oder Komposita. Der Unterschied: Bei einem
-          IPA-Fehler gibt es <em>eine</em> korrekte Aussprache, die falsch
-          kodiert ist. Beim Homographen gibt es <em>zwei</em> korrekte – und die
-          Datenbank muss sich für eine entscheiden.
+          Nicht jeder seltsame Treffer liegt an einem Homographen. Automatisch
+          erzeugte IPA-Transkriptionen können auch bei eindeutigen Wörtern
+          danebenliegen, besonders bei Fremdwörtern und Komposita. Dann gibt es
+          nur <em>eine</em> korrekte Aussprache, und sie ist falsch gespeichert.
+          Beim Homographen gibt es <em>zwei</em> korrekte, und die Datenbank
+          muss sich für eine entscheiden.
         </p>
 
         {/* ── Siehe auch ── */}
@@ -207,7 +198,7 @@ export default function HomographePage() {
               <img src={reimIcon} alt="" /> Was ist ein Reim?
             </Link>
             <Link to="/wissenswelt/ipa" className="wissen-also-link">
-              <img src={ipaIcon} alt="" /> IPA – Lautschrift
+              <img src={ipaIcon} alt="" /> IPA-Lautschrift
             </Link>
             <Link to="/wissenswelt" className="wissen-also-link">
               ← Wissenswelt
