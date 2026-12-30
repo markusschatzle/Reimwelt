@@ -1,6 +1,7 @@
 """
 Known rhymes against the real database. Skipped when it is not reachable.
-Needs scripts/migrate_german_rhyme_notation.py to have been applied.
+Needs scripts/migrate_german_rhyme_notation.py and
+scripts/migrate_german_spelling_variants.py to have been applied.
 """
 import functools
 
@@ -27,9 +28,13 @@ RHYMES = [
     ("Buch", "Tuch"), ("Buch", "Fluch"), ("Mond", "wohnt"),
     ("Sprache", "Brache"), ("Bett", "nett"),
     ("Sommer", "frommer"), ("Blume", "Krume"),
+    # ss and ß are different sounds
+    ("Masse", "Kasse"), ("Kasse", "Masse"), ("Straße", "Maße"), ("Posse", "Flosse"), ("groß", "bloß"),
+    # long vowel before ß and a consonant
+    ("größte", "tröste"), ("grüßt", "büßt"), ("Trost", "stoßt"),
 ]
 
-NOT_RHYMES = [("Staat", "Stadt"), ("Zeit", "Wein"), ("bitte", "bitter"), ("ich", "Pfirsich"), ("Haus", "Maß")]
+NOT_RHYMES = [("grüßt", "küsst"), ("küsst", "wüst"), ("Last", "spaßt"), ("Masse", "Straße"), ("Boss", "groß"), ("Staat", "Stadt"), ("Zeit", "Wein"), ("bitte", "bitter"), ("ich", "Pfirsich"), ("Haus", "Maß")]
 
 
 @functools.lru_cache
@@ -53,6 +58,20 @@ def test_finds(word, rhyme):
 @pytest.mark.parametrize("word,other", NOT_RHYMES)
 def test_does_not_find(word, other):
     assert other not in search(word)[0]
+
+
+@pytest.mark.parametrize("word,hidden", [
+    ("Boss", "gross"), ("Schloss", "gross"), ("Kasse", "Strasse"), ("Zeit", "Süssigkeit"),
+    ("Kuss", "Schluß"), ("Fass", "Spass"), ("Hass", "daß"), ("Boss", "stoss"),
+])
+def test_other_spellings_are_hidden(word, hidden):
+    assert all(hidden not in group for group in search(word))
+
+
+def test_searching_another_spelling_finds_the_rhymes_of_the_standard_one():
+    assert "bloß" in search("gross")[0]
+    assert "Kuss" in search("Schluß")[0]
+    assert all("groß" not in group for group in search("gross"))
 
 
 NEAR = [

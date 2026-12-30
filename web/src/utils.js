@@ -26,31 +26,26 @@ export function toWordList(arr, limit = 24) {
 // Dedup helpers
 // ---------------------------------------------------------------------------
 
-/** Canonical key for deduplication: strip outer punctuation, lowercase, ß→ss */
+/**
+ * Canonical key for deduplication: strip outer punctuation, lowercase. ß stays:
+ * Masse and Maße are two words, and the backend hides mere spelling variants.
+ */
 export function canonicalKey(w) {
   return w
     .replace(/^[-. ]+|[-. ]+$/g, "")
-    .toLowerCase()
-    .replace(/ß/g, "ss");
+    .toLowerCase();
 }
 
 /**
  * Lower rank = more preferred representative within a canonical group.
- *   0 — uppercase, no ß, no hyphens/dots  (Fest, Masse)
- *   1 — lowercase, no ß, no hyphens/dots  (fest, lässt)
- *   2 — uppercase, has ß, no hyphens/dots (Straße — only loses if Strasse also present)
- *   3 — lowercase, has ß, no hyphens/dots (läßt — old spelling, always loses to lässt)
- *   4 — has hyphens or dots              (fest-)
+ *   0 — uppercase        (Fest)
+ *   1 — lowercase        (fest)
+ *   2 — hyphens or dots  (fest-)
  */
 export function formRank(w) {
   const s = w.replace(/^[-. ]+|[-. ]+$/g, "");
-  if (/[-.]/.test(s)) return 4;
-  const upper = /^[A-ZÄÖÜ]/.test(s);
-  const eszett = /ß/.test(s);
-  if (upper && !eszett) return 0;
-  if (!upper && !eszett) return 1;
-  if (upper && eszett) return 2;
-  return 3; // lowercase + ß = old-spelling candidate (läßt, muß, daß …)
+  if (/[-.]/.test(s)) return 2;
+  return /^[A-ZÄÖÜ]/.test(s) ? 0 : 1;
 }
 
 // ---------------------------------------------------------------------------

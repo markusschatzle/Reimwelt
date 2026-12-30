@@ -52,6 +52,11 @@ German meanings for the detail panel live in `meanings_de`. Put
 `data/` and run `python scripts/import_dewiktionary.py` (`--dry-run` only reports the
 coverage). Without the table the panel shows the English meanings.
 
+Swiss and pre-1996 spellings ("gross", "Schluß") are hidden by
+`python scripts/migrate_german_spelling_variants.py --apply` (without `--apply` it only
+shows what changes, `--undo` restores). Run it before deploying a frontend that
+includes it, or both spellings show up in the results.
+
 (Alternatively rebuild from scratch: `python etl.py --input data/raw-wiktextract-data.jsonl.gz --db $DATABASE_URL --languages de en`, then the helpers in `scripts/`.)
 
 ## 3. Build the frontend

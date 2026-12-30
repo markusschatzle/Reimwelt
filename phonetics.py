@@ -594,10 +594,63 @@ IPA_CORRECTIONS = {
     ("beschleunigen", "de"): "/bəˈʃlɔʏ̯nɪɡn̩/",
     ("Beschleunigen", "de"): "/bəˈʃlɔʏ̯nɪɡn̩/",
     ("bestreuen", "de"): "/bəˈʃtʁɔʏ̯ən/",
+    # The source has these only as the Swiss spelling of "Maße", "Floße", "Buße"
+    ("Masse", "de"): "/ˈmasə/",
+    ("Massen", "de"): "/ˈmasn̩/",
+    ("Mass", "de"): "/mas/",
+    ("Flosse", "de"): "/ˈflɔsə/",
+    ("Flossen", "de"): "/ˈflɔsn̩/",
+    ("Busse", "de"): "/ˈbʊsə/",
+    ("Bussen", "de"): "/ˈbʊsn̩/",
+    ("flössen", "de"): "/ˈflœsn̩/",
 }
 
 # eSpeak reads these with a short u, like "Bruch".
 _RE_DE_LONG_U = re.compile(r"(?:buch|tuch|fluch)$", re.IGNORECASE)
+
+
+# eSpeak shortens the vowel before ß when a consonant follows: "größte" like "Köste",
+# "Fußball" like "Fluss". ß after a short vowel does exist, in names ("Meßkirch",
+# "Roßbach") and old spellings ("Rußland"), so only stems that are always long count.
+# stem -> (sounds before the vowel, short vowel, long vowel)
+_DE_LONG_BEFORE_ESZETT = {
+    "groß": ("[ɾʁr]", "ɔ", "oː"), "größ": ("[ɾʁr]", "œ", "øː"),
+    "gruß": ("[ɾʁr]", "ʊ", "uː"), "grüß": ("[ɾʁr]", "ʏ", "yː"),
+    "buß": ("b", "ʊ", "uː"), "büß": ("b", "ʏ", "yː"),
+    "fuß": ("f", "ʊ", "uː"), "füß": ("f", "ʏ", "yː"),
+    "stoß": ("ʃ[ˈˌ]?t", "ɔ", "oː"), "stöß": ("ʃ[ˈˌ]?t", "œ", "øː"),
+    "bloß": ("l", "ɔ", "oː"), "blöß": ("l", "œ", "øː"), "flöß": ("l", "œ", "øː"),
+    "maß": ("m", "[aɑ]", "aː"), "mäß": ("m", "ɛ", "ɛː"),
+    "süß": ("z", "ʏ", "yː"), "saß": ("z", "[aɑ]", "aː"),
+    "gefäß": ("f", "ɛ", "ɛː"), "gesäß": ("z", "ɛ", "ɛː"), "vergaß": ("[ɡg]", "[aɑ]", "aː"),
+    # sch-: "Gebirgspaß" is a "Paß"
+    "spaß": ("ʃ[ˈˌ]?p", "[aɑ]", "aː"), "straße": ("[ɾʁr]", "[aɑ]", "aː"),
+    "fraß": ("[ɾʁr]", "[aɑ]", "aː"), "rußt": ("[ɾʁr]", "ʊ", "uː"),
+}
+
+
+# The same mistake before st. Short ones for comparison: "flüstern", "Pustel", "Prostata".
+_DE_LONG_BEFORE_ST = tuple((re.compile(stem, re.IGNORECASE), *sounds) for stem, *sounds in (
+    ("tröst", "[ɾʁr]", "œ", "øː"), ("(?<!nich)(?<!elek)trost", "[ɾʁr]", "ɔ", "oː"), ("^prost$", "[ɾʁr]", "ɔ", "oː"),
+    ("wüst(?!it)", "v", "ʏ", "yː"), ("düster", "d", "ʏ", "yː"),
+    ("hust", "h", "ʊ", "uː"), ("pust(?!el|erwald)", "p", "ʊ", "uː"),
+))
+
+
+def _lengthen_before_st(ipa: str, word: str) -> str:
+    for stem, onset, short, long in _DE_LONG_BEFORE_ST:
+        if stem.search(word):
+            ipa = re.sub(f"({onset}[ˈˌ]?){short}(?=st)", rf"\g<1>{long}", ipa)
+    return ipa
+
+
+def _lengthen_before_eszett(ipa: str, word: str) -> str:
+    word = word.lower()
+    for stem, (onset, short, long) in _DE_LONG_BEFORE_ESZETT.items():
+        # With "mas" elsewhere in the word it is unclear which one to change.
+        if stem in word and stem.split("ß")[0] + "s" not in word and not word.endswith("elsaß"):
+            ipa = re.sub(f"({onset}[ˈˌ]?){short}(?=[ˈˌ]?s)", rf"\g<1>{long}", ipa)
+    return ipa
 
 
 def correct_ipa(ipa: str | None, word: str, lang: str) -> str | None:
@@ -606,6 +659,10 @@ def correct_ipa(ipa: str | None, word: str, lang: str) -> str | None:
         return IPA_CORRECTIONS[word, lang]
     if ipa and lang == "de" and ipa.endswith("ʊx") and _RE_DE_LONG_U.search(word):
         return ipa[:-2] + "uːx"
+    if ipa and lang == "de" and "ß" in word:
+        return _lengthen_before_eszett(ipa, word)
+    if ipa and lang == "de" and "st" in word:
+        return _lengthen_before_st(ipa, word)
     return ipa
 
 

@@ -45,12 +45,14 @@ from phonetics import (
     call_espeak,
     classify_meter,
     clean_ipa,
+    correct_ipa,
     extract_rhyme_part,
     extract_stress_pattern,
     get_authoritative_ipa,
     is_vowel_at,
     normalize_rhyme_ipa,
 )
+from spelling import fold
 
 log = logging.getLogger(__name__)
 
@@ -1118,10 +1120,10 @@ def find_rhymes(
         with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
             cur.execute(
                 """
-                SELECT ipa, rhyme_part, stress_pattern, pos
+                SELECT ipa, rhyme_part, stress_pattern, pos, is_ghost_word
                 FROM words
                 WHERE word = %(word)s AND language = %(lang)s
-                ORDER BY frequency_score DESC
+                ORDER BY is_ghost_word, frequency_score DESC
                 LIMIT 1
                 """,
                 {"word": word, "lang": source_lang},
@@ -1133,13 +1135,14 @@ def find_rhymes(
             if row is None:
                 cur.execute(
                     """
-                    SELECT ipa, rhyme_part, stress_pattern, pos
+                    SELECT ipa, rhyme_part, stress_pattern, pos, is_ghost_word
                     FROM words
-                    WHERE LOWER(word) = LOWER(%(word)s) AND language = %(lang)s
-                    ORDER BY frequency_score DESC
+                    WHERE word = ANY(%(forms)s) AND language = %(lang)s
+                    ORDER BY is_ghost_word, frequency_score DESC
                     LIMIT 1
                     """,
-                    {"word": word, "lang": source_lang},
+                    # Not LOWER(word): there is no index for it, a full scan took seconds.
+                    {"forms": [word.lower(), word.capitalize(), word.upper()], "lang": source_lang},
                 )
                 row = cur.fetchone()
 
@@ -1151,7 +1154,7 @@ def find_rhymes(
         # ----------------------------------------------------------------
         if row is None:
             log.debug("'%s' not in DB; calling eSpeak.", word)
-            espeak_ipa = call_espeak(word, source_lang)
+            espeak_ipa = correct_ipa(call_espeak(word, source_lang), word, source_lang)
             if espeak_ipa:
                 search_ipa = espeak_ipa
                 search_rhyme_part = extract_rhyme_part(espeak_ipa, source_lang)
@@ -1162,7 +1165,7 @@ def find_rhymes(
         # ----------------------------------------------------------------
         elif search_rhyme_part is None:
             log.debug("'%s' in DB but rhyme_part is NULL; calling eSpeak.", word)
-            espeak_ipa = call_espeak(word, source_lang)
+            espeak_ipa = correct_ipa(call_espeak(word, source_lang), word, source_lang)
             if espeak_ipa:
                 search_ipa = espeak_ipa
                 search_rhyme_part = extract_rhyme_part(espeak_ipa, source_lang)
@@ -1265,6 +1268,9 @@ def find_rhymes(
         # Same ending but no pure rhyme so far; decided once all pure rhymes are known.
         undecided: list[tuple[RhymeResult, float]] = []
         heads: dict[str, set[str]] = {}
+        other_spelling = (
+            fold(word).lower() if row and row["is_ghost_word"] and source_lang == "de" else None
+        )
 
         def comparable(part: str, lang: str | None) -> str:
             return part if lang == source_lang else part.translate(_CROSS_FOLD)
@@ -1273,6 +1279,9 @@ def find_rhymes(
             if _RE_WORD_HAS_DIGIT.search(c["word"]) or _is_unusable(
                 c["word"], c["frequency_score"] or 0.0, bool(c.get("is_abbreviation"))
             ):
+                continue
+            # "groß" is not a rhyme on its Swiss spelling "gross"
+            if other_spelling and c["language"] == "de" and fold(c["word"]).lower() == other_spelling:
                 continue
             cand_part = verse_part(c["ipa"], c.get("language")) or c["rhyme_part"] or ""
             cand_rhyme = normalize_rhyme_ipa(cand_part, c.get("language"))
