@@ -34,7 +34,13 @@ export function NavLink({ to, href, className, children, onClick, ...rest }) {
     typeof className === "function" ? className({ isActive }) : className;
 
   return (
-    <NextLink href={target} className={cls} onClick={onClick} {...rest}>
+    <NextLink
+      href={target}
+      className={cls}
+      onClick={onClick}
+      aria-current={pathname === target ? "page" : isActive ? "true" : undefined}
+      {...rest}
+    >
       {children}
     </NextLink>
   );

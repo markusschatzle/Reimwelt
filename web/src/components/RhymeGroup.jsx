@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import WordList from "./WordList.jsx";
 
 const TEXT = {
   compounds: {
@@ -48,7 +49,7 @@ export default function RhymeGroup({ kind, count, word = "", lang = "de", classN
         {title} <span>{count}</span>
       </h2>
       <p className="rhyme-group-hint">{hint(word)}</p>
-      <div className={className}>{children}</div>
+      <WordList className={className} labelledBy={id}>{children}</WordList>
     </section>
   );
 }

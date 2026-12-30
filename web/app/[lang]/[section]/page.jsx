@@ -89,7 +89,19 @@ export default function SectionPage({ params }) {
   const resolved = resolveSection(lang, section);
   if (!resolved) notFound();
 
-  if (resolved.type === "rhymes") return <ReimePage lang={lang} />;
+  if (resolved.type === "rhymes") {
+    return (
+      <>
+        <h1 className="sr-only">Reime finden</h1>
+        <ReimePage lang={lang} />
+      </>
+    );
+  }
   if (resolved.type === "write") return <DichtenPage lang={lang} />;
-  return <EndungenPage lang={lang} />;
+  return (
+    <>
+      <h1 className="sr-only">Wörter mit einer Endung finden</h1>
+      <EndungenPage lang={lang} />
+    </>
+  );
 }

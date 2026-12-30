@@ -16,6 +16,7 @@ const ICONS = {
     </>
   ),
   outline: <path d="M3 14h3M8.5 14h3M14 14h3M4.5 8.5v.01M10 8.5v.01M15.5 8.5v.01" />,
+  spelling: <path d="M3.5 11 7 3l3.5 8M4.7 8.4h4.6M10 15.2l2.4 2.3 5-6" />,
   lang: (
     <>
       <circle cx="10" cy="10" r="7" />
@@ -86,6 +87,8 @@ export default function PoemRail({
   onShowStress,
   showOutline,
   onShowOutline,
+  showSpelling,
+  onShowSpelling,
   langChoice,
   detected,
   onLang,
@@ -100,17 +103,25 @@ export default function PoemRail({
   const [open, setOpen] = useState(null); // "form" | "lang" | "help"
   const ref = useRef(null);
 
+  const openerRef = useRef(null);
+
+  // The focus moves into the opened panel: to the chosen option or the text.
   useEffect(() => {
     if (!open) return undefined;
+    openerRef.current = ref.current.querySelector('[aria-expanded="true"]');
+    const panel = ref.current.querySelector(".rail-popout");
+    (panel.querySelector('[aria-pressed="true"]') || panel).focus({ preventScroll: true });
     const onDown = (e) => !ref.current?.contains(e.target) && setOpen(null);
-    const onKey = (e) => e.key === "Escape" && setOpen(null);
     document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
+    return () => document.removeEventListener("mousedown", onDown);
   }, [open]);
+
+  function handleKeyDown(e) {
+    if (e.key !== "Escape" || !open) return;
+    e.preventDefault();
+    openerRef.current?.focus();
+    setOpen(null);
+  }
 
   const popout = (id) => ({
     "aria-expanded": open === id,
@@ -120,15 +131,28 @@ export default function PoemRail({
   const langLabel = code ? LANGS.find((l) => l.code === code).label : "Auto-Spracherkennung";
 
   return (
-    <div className="poem-rail" ref={ref}>
+    <div
+      className="poem-rail"
+      ref={ref}
+      onKeyDown={handleKeyDown}
+      onBlur={(e) => open && e.relatedTarget && !ref.current.contains(e.relatedTarget) && setOpen(null)}
+    >
       <div className="rail-inner">
-        <div className="rail-list" role="toolbar" aria-label="Werkzeuge" aria-orientation="vertical">
+        <div className="rail-list" role="group" aria-label="Werkzeuge">
           <RailButton icon="fresh" label="Neu anfangen" disabled={!hasText} onClick={onNew} />
           <RailButton icon="form" label={form ? form.name : "Gedichtform"} {...popout("form")} />
           <RailButton icon="lang" label={langLabel} badge={code || "auto"} {...popout("lang")} />
           <span className="rail-gap" />
           <RailButton icon="stress" label="Betonung" aria-pressed={showStress} onClick={() => onShowStress(!showStress)} />
           <RailButton icon="outline" label="Umriss" aria-pressed={showOutline} onClick={() => onShowOutline(!showOutline)} />
+          {onShowSpelling && (
+            <RailButton
+              icon="spelling"
+              label="Rechtschreibung"
+              aria-pressed={showSpelling}
+              onClick={() => onShowSpelling(!showSpelling)}
+            />
+          )}
           <span className="rail-gap" />
           <RailButton icon="rhyme" label="Reime suchen" onClick={onRhymes} />
           {onSynonyms && (
@@ -140,7 +164,7 @@ export default function PoemRail({
         </div>
 
         {open === "form" && (
-          <div className="rail-popout" role="group" aria-label="Gedichtform">
+          <div className="rail-popout" role="group" tabIndex={-1} aria-label="Gedichtform">
             <div className="rail-scroll">
               {[{ id: null, name: "Frei", short: "Dein erster Vers gibt den Umriss für die nächsten vor." }, ...POEM_FORMS].map(
                 (f) => (
@@ -167,7 +191,7 @@ export default function PoemRail({
         )}
 
         {open === "lang" && (
-          <div className="rail-popout rail-popout--small" role="group" aria-label="Sprache des Gedichts">
+          <div className="rail-popout rail-popout--small" role="group" tabIndex={-1} aria-label="Sprache des Gedichts">
             {[{ code: "auto", label: "Automatisch erkennen" }, ...LANGS].map((l) => (
               <button
                 key={l.code}
@@ -176,6 +200,7 @@ export default function PoemRail({
                 aria-pressed={langChoice === l.code}
                 onClick={() => {
                   onLang(l.code);
+                  openerRef.current?.focus();
                   setOpen(null);
                 }}
               >
@@ -186,7 +211,7 @@ export default function PoemRail({
         )}
 
         {open === "help" && (
-          <div className="rail-popout rail-help">
+          <div className="rail-popout rail-help" role="group" aria-label="Hilfe" tabIndex={-1}>
             <p>
               Ein gelber Akzent heißt betont, ein Punkt unbetont. Klick darauf, wenn Reimwelt falsch liegt, oder drück{" "}
               <kbd>Strg</kbd> <kbd>.</kbd> auf der Silbe.
@@ -199,6 +224,10 @@ export default function PoemRail({
             <p>
               Bleib mit der Maus kurz auf einem Wort, dann siehst du Reime und Synonyme dafür. Am Handy tipp ins Wort und nimm
               die Symbole in der Leiste.
+            </p>
+            <p>
+              Eine Wellenlinie heißt: Das Wort ist vielleicht falsch geschrieben. Setz den Cursor hinein, dann siehst du
+              Vorschläge. „Rechtschreibung“ in der Leiste schaltet das aus.
             </p>
             <p>
               Dein Text bleibt in diesem Browser gespeichert. Zum Nachschlagen gehen nur einzelne Wörter an unseren Server.

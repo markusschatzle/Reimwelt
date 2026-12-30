@@ -5,11 +5,14 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { searchRhymes, fetchWordDetail } from "../api.js";
 import { LANGS } from "../constants.js";
 import { insertableWords } from "../utils.js";
+import { focusUnlessTouch } from "../focus.js";
 import { fitsSlots } from "../poem.js";
 import FilterBar from "./FilterBar.jsx";
 import LangDropdown from "./LangDropdown.jsx";
 import Pill from "./Pill.jsx";
 import WordChip from "./WordChip.jsx";
+import WordList from "./WordList.jsx";
+import DidYouMean, { suggestionText, useSuggestions } from "./DidYouMean.jsx";
 import RhymeGroup from "./RhymeGroup.jsx";
 import SkeletonGrid from "./SkeletonGrid.jsx";
 import WordDetailPanel from "./WordDetailPanel.jsx";
@@ -58,14 +61,16 @@ export default function RhymeFinder({ target, lang, onInsert, onClose }) {
   const [detail, setDetail] = useState({ word: null, data: null, loading: false });
   const chosen = useRef(false); // the user picked a syllable count
   const inputRef = useRef(null);
+  const titleRef = useRef(null);
+  const suggestions = useSuggestions(word, sourceLang);
 
   useEffect(() => {
-    if (!first) inputRef.current?.focus();
+    (first ? titleRef : inputRef).current?.focus({ preventScroll: true });
   }, [first]);
 
   useEffect(() => {
     function onKey(e) {
-      if (e.key === "Escape" && !detail.word) onClose();
+      if (e.key === "Escape" && !e.defaultPrevented && !detail.word) onClose();
     }
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
@@ -151,7 +156,7 @@ export default function RhymeFinder({ target, lang, onInsert, onClose }) {
       <aside className="finder" aria-label={line ? `Reimsuche für Vers ${line}` : "Reimsuche"}>
         <div className="finder-head">
           <div>
-            <h2 className="finder-title">{line ? `Reim für Vers ${line}` : "Reime suchen"}</h2>
+            <h2 className="finder-title" ref={titleRef} tabIndex={-1}>{line ? `Reim für Vers ${line}` : "Reime suchen"}</h2>
             {missing > 0 && (
               <p className="finder-need">
                 {missing === 1 ? "Es fehlt 1 Silbe" : `Es fehlen ${missing} Silben`}
@@ -187,7 +192,7 @@ export default function RhymeFinder({ target, lang, onInsert, onClose }) {
             enterKeyHint="search"
           />
           {partners.words.length > 0 && (
-            <div className="finder-pills">
+            <div className="finder-pills" role="group" aria-label="Reimwörter aus deinem Text">
               {partners.words.slice(0, 5).map((w) => (
                 <Pill key={w} active={w === word} onClick={() => search(w)}>
                   {w}
@@ -233,8 +238,23 @@ export default function RhymeFinder({ target, lang, onInsert, onClose }) {
           </div>
         )}
 
-        <div className="finder-results" aria-live="polite">
-          {error && <p className="finder-note">Die Suche hat nicht geklappt. Versuch es gleich noch mal.</p>}
+        <p className="sr-only" role="status">
+          {searching
+            ? "Suche läuft …"
+            : results
+              ? `${shown.length || "Keine"} passende Wörter zu „${word}“. ${suggestionText(suggestions)}`
+              : ""}
+        </p>
+        <div className="finder-results">
+          <DidYouMean
+            suggestions={suggestions}
+            lang={sourceLang}
+            onPick={(w) => {
+              focusUnlessTouch(".finder-input");
+              search(w);
+            }}
+          />
+          {error && <p className="finder-note" role="alert">Die Suche hat nicht geklappt. Versuch es gleich noch mal.</p>}
           {searching && <SkeletonGrid />}
           {!word && (
             <p className="finder-note">
@@ -254,7 +274,7 @@ export default function RhymeFinder({ target, lang, onInsert, onClose }) {
             <p className="finder-note">Kein reiner Reim auf „{word}“ gefunden.</p>
           )}
           {shownPure.length > 0 && (
-            <div className="finder-grid">
+            <WordList className="finder-grid" label="Reine Reime">
               {shownPure.slice(0, SHOWN).map((r, i) => (
                 <WordChip
                   key={`${r.word}-${i}`}
@@ -264,7 +284,7 @@ export default function RhymeFinder({ target, lang, onInsert, onClose }) {
                   onInsert={onInsert}
                 />
               ))}
-            </div>
+            </WordList>
           )}
           <RhymeGroup kind="endings" count={shownEndings.length} className="finder-grid">
             {shownEndings.map((r, i) => (
@@ -310,6 +330,7 @@ export default function RhymeFinder({ target, lang, onInsert, onClose }) {
         onSearchWord={(w, wordLang) => {
           setDetail({ word: null, data: null, loading: false });
           if (wordLang) setSourceLang(wordLang);
+          focusUnlessTouch(".finder-input");
           search(w);
         }}
       />

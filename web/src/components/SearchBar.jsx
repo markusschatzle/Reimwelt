@@ -5,9 +5,9 @@ import React from "react";
 export default function SearchBar({
   query,
   onChange,
-  onKeyDown,
   onSearch,
   currentIpa,
+  label = "Wort, zu dem du Reime suchst",
   placeholder = "Wort eingeben …",
   buttonLabel = "Reime finden",
   autoFocus = false,
@@ -15,10 +15,11 @@ export default function SearchBar({
   return (
     <form
       className="search-bar-row"
+      role="search"
       onSubmit={(e) => {
         e.preventDefault();
-        // Dismiss mobile keyboard after submit
-        e.currentTarget.querySelector("input")?.blur();
+        // Hides the on-screen keyboard. With a real one the focus stays.
+        if (window.matchMedia("(pointer: coarse)").matches) e.currentTarget.querySelector("input")?.blur();
         onSearch();
       }}
     >
@@ -27,17 +28,16 @@ export default function SearchBar({
           className="search-input"
           type="text"
           enterKeyHint="search"
-          aria-label={placeholder}
+          aria-label={label}
           placeholder={placeholder}
           value={query}
           onChange={onChange}
-          onKeyDown={onKeyDown}
           autoComplete="off"
           spellCheck="false"
           autoFocus={autoFocus}
         />
         {currentIpa && (
-          <span className="search-ipa-display">[{currentIpa}]</span>
+          <span className="search-ipa-display"><span className="sr-only">Lautschrift: </span>[{currentIpa}]</span>
         )}
       </div>
       <button className="search-btn" type="submit">

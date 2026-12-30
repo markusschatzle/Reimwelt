@@ -9,6 +9,9 @@ function StressPattern({ pattern }) {
   if (!pattern) return null;
   return (
     <div className="stress-dots">
+      <span className="sr-only">
+        {[...pattern].map((ch) => (ch === "1" ? "betont" : "unbetont")).join(", ")}
+      </span>
       {pattern.split("").map((ch, i) => (
         <div
           key={i}
@@ -68,6 +71,8 @@ export default function WordDetailPanel({
 }) {
   const isOpen = !!selectedWord;
   const closeRef = useRef(null);
+  const panelRef = useRef(null);
+  const openerRef = useRef(null);
 
   // Portals to document.body, which doesn't exist during SSR. Render nothing
   // on the server / first client paint, then mount on the client.
@@ -79,12 +84,25 @@ export default function WordDetailPanel({
     return () => document.body.classList.remove("detail-panel-open");
   }, [isOpen]);
 
-  // Move focus to close button when panel opens
+  // The focus moves into the panel, and back to where it was afterwards.
   useEffect(() => {
-    if (isOpen && closeRef.current) {
-      closeRef.current.focus();
-    }
+    if (!isOpen) return undefined;
+    openerRef.current = document.activeElement;
+    closeRef.current?.focus();
+    return () => {
+      if (openerRef.current?.isConnected) openerRef.current.focus({ preventScroll: true });
+    };
   }, [isOpen]);
+
+  // Tab stays inside while it is open.
+  function handleTab(e) {
+    if (e.key !== "Tab") return;
+    const all = [...panelRef.current.querySelectorAll("button, a[href]")];
+    const edge = e.shiftKey ? all[0] : all[all.length - 1];
+    if (document.activeElement !== edge) return;
+    e.preventDefault();
+    (e.shiftKey ? all[all.length - 1] : all[0]).focus();
+  }
 
   // Close on Escape
   useEffect(() => {
@@ -103,6 +121,7 @@ export default function WordDetailPanel({
   }
 
   function handleSynonymClick(word, lang) {
+    openerRef.current = null; // the page puts the focus on the new search
     onSearchWord(word, lang);
     onClose();
   }
@@ -139,27 +158,30 @@ export default function WordDetailPanel({
         aria-hidden="true"
       />
       <div
+        ref={panelRef}
+        onKeyDown={handleTab}
+        inert={isOpen ? undefined : ""}
         className={`detail-panel${isOpen ? " open" : ""}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="detail-panel-title"
-        aria-hidden={!isOpen}
       >
         <div className="detail-header">
           <div className="detail-title-group">
             {selectedWord && (
               <>
-                <div id="detail-panel-title" className="detail-word">
+                <h2 id="detail-panel-title" className="detail-word" lang={selectedWord.language}>
                   {selectedWord.word}
-                </div>
+                </h2>
                 {selectedWord.ipa && (
-                  <div className="detail-ipa">[{selectedWord.ipa}]</div>
+                  <div className="detail-ipa"><span className="sr-only">Lautschrift: </span>[{selectedWord.ipa}]</div>
                 )}
               </>
             )}
           </div>
           <button
             ref={closeRef}
+            type="button"
             className="detail-close-btn"
             onClick={onClose}
             aria-label="Schließen"
@@ -168,11 +190,10 @@ export default function WordDetailPanel({
           </button>
         </div>
 
-        <div
-          className="detail-body"
-          aria-live="polite"
-          aria-busy={detailLoading}
-        >
+        <p className="sr-only" role="status">
+          {!selectedWord ? "" : detailLoading ? "Details werden geladen …" : detailData ? "Details geladen" : "Keine weiteren Daten"}
+        </p>
+        <div className="detail-body">
           {detailLoading && (
             <>
               <div className="skeleton-line" style={{ width: "60%" }} />
@@ -203,7 +224,7 @@ export default function WordDetailPanel({
                 </div>
                 {detailData.audio_url && (
                   <button className="detail-audio-btn" onClick={handleAudio}>
-                    ▶ Anhören
+                    <span aria-hidden="true">▶</span> Anhören
                   </button>
                 )}
               </div>
@@ -211,7 +232,7 @@ export default function WordDetailPanel({
               {/* Hyphenation */}
               {detailData.hyphenation && (
                 <div className="detail-section">
-                  <div className="detail-section-label">Silbentrennung</div>
+                  <h3 className="detail-section-label">Silbentrennung</h3>
                   <div className="detail-hyphenation">
                     {detailData.hyphenation.split("·").join(" · ")}
                   </div>
@@ -223,7 +244,7 @@ export default function WordDetailPanel({
                 <div className="detail-section">
                   {detailData.stress_pattern && (
                     <>
-                      <div className="detail-section-label">Betonung</div>
+                      <h3 className="detail-section-label">Betonung</h3>
                       <StressPattern pattern={detailData.stress_pattern} />
                     </>
                   )}
@@ -244,11 +265,11 @@ export default function WordDetailPanel({
               {/* Definitions */}
               {definitions.length > 0 && (
                 <div className="detail-section">
-                  <div className="detail-section-label">{meaningsLabel}</div>
+                  <h3 className="detail-section-label">{meaningsLabel}</h3>
                   <ol className="definitions-list" lang={german ? "de" : "en"}>
                     {definitions.map((def, i) => (
                       <li key={i}>
-                        <span className="def-num">{i + 1}.</span>
+                        <span className="def-num" aria-hidden="true">{i + 1}.</span>
                         <span>{def}</span>
                       </li>
                     ))}
@@ -280,7 +301,7 @@ export default function WordDetailPanel({
               {/* Etymology */}
               {detailData.etymology && (
                 <div className="detail-section">
-                  <div className="detail-section-label">Etymologie</div>
+                  <h3 className="detail-section-label">Etymologie</h3>
                   <div className="etymology-block">{detailData.etymology}</div>
                 </div>
               )}
@@ -288,7 +309,7 @@ export default function WordDetailPanel({
               {/* Synonyms */}
               {synonyms.length > 0 && (
                 <div className="detail-section">
-                  <div className="detail-section-label">Synonyme</div>
+                  <h3 className="detail-section-label">Synonyme</h3>
                   <div className="clickable-pills">
                     {synonyms.slice(0, 20).map((s, i) => {
                       const w =
@@ -315,7 +336,7 @@ export default function WordDetailPanel({
               {/* Antonyms */}
               {antonyms.length > 0 && (
                 <div className="detail-section">
-                  <div className="detail-section-label">Antonyme</div>
+                  <h3 className="detail-section-label">Antonyme</h3>
                   <div className="clickable-pills">
                     {antonyms.slice(0, 20).map((s, i) => {
                       const w =
@@ -342,7 +363,7 @@ export default function WordDetailPanel({
               {Array.isArray(detailData.inflections) &&
                 detailData.inflections.length > 0 && (
                   <div className="detail-section">
-                    <div className="detail-section-label">Flexion</div>
+                    <h3 className="detail-section-label">Flexion</h3>
                     <InflectionsTable inflections={detailData.inflections} />
                   </div>
                 )}
