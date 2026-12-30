@@ -165,6 +165,12 @@
   --radius-md: 10px;
   --radius-lg: 20px;
 
+  /* Dropdown menus: the panel's corner follows the options inside it
+     (option radius + padding + 1px border), so both curves run parallel */
+  --menu-pad: 5px;
+  --radius-menu-item: 10px;
+  --radius-menu: calc(var(--radius-menu-item) + var(--menu-pad) + 1px);
+
   /* Shadows */
   --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.06);
   --shadow-md: 0 3px 10px rgba(0, 0, 0, 0.08);
@@ -749,9 +755,9 @@ body {
   min-width: 180px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-menu);
   box-shadow: var(--shadow-md);
-  padding: 4px;
+  padding: var(--menu-pad);
   z-index: 100;
   display: flex;
   flex-direction: column;
@@ -777,7 +783,7 @@ body {
   width: 100%;
   padding: 7px 8px;
   border: none;
-  border-radius: 7px;
+  border-radius: var(--radius-menu-item);
   background: transparent;
   font-size: 0.84rem;
   font-family: var(--font-sans);
@@ -853,9 +859,9 @@ body {
   width: max-content;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-menu);
   box-shadow: var(--shadow-md);
-  padding: 6px;
+  padding: var(--menu-pad);
   z-index: 100;
   display: flex;
   flex-direction: column;
@@ -870,7 +876,7 @@ body {
   width: 100%;
   padding: 7px 10px;
   border: none;
-  border-radius: 7px;
+  border-radius: var(--radius-menu-item);
   background: transparent;
   font-size: 0.84rem;
   font-family: var(--font-sans);
@@ -1190,9 +1196,9 @@ body {
   min-width: 130px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-menu);
   box-shadow: var(--shadow-md);
-  padding: 5px;
+  padding: var(--menu-pad);
   z-index: 100;
   display: flex;
   flex-direction: column;
@@ -1204,7 +1210,7 @@ body {
   width: 100%;
   padding: 7px 10px;
   border: none;
-  border-radius: 7px;
+  border-radius: var(--radius-menu-item);
   background: transparent;
   font-size: 0.84rem;
   font-family: var(--font-sans);
@@ -2373,9 +2379,9 @@ body {
   min-width: 200px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius-chip);
+  border-radius: var(--radius-menu);
   box-shadow: var(--shadow-md);
-  padding: 5px;
+  padding: var(--menu-pad);
   display: flex;
   flex-direction: column;
   gap: 1px;
@@ -2417,7 +2423,7 @@ body {
   color: var(--text-secondary);
   text-decoration: none;
   padding: 8px 12px;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-menu-item);
   transition:
     color var(--t-base),
     background var(--t-base);
