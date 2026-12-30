@@ -12,27 +12,17 @@ import { useRouter } from "next/navigation";
 import { LANGS } from "../constants.js";
 import { searchEndings, fetchWordDetail } from "../api.js";
 import { sortResults, deduplicateResults } from "../utils.js";
+import { focusUnlessTouch } from "../focus.js";
 
 import LangDropdown from "../components/LangDropdown.jsx";
 import SearchBar from "../components/SearchBar.jsx";
 import FilterBar from "../components/FilterBar.jsx";
 import WordChip from "../components/WordChip.jsx";
+import WordList from "../components/WordList.jsx";
+import ErrorBanner from "../components/ErrorBanner.jsx";
 import SkeletonGrid from "../components/SkeletonGrid.jsx";
 import WordDetailPanel from "../components/WordDetailPanel.jsx";
-import ResultsMeta from "../components/ResultsMeta.jsx";
-
-// ---------------------------------------------------------------------------
-// Error banner
-// ---------------------------------------------------------------------------
-
-function ErrorBanner({ message }) {
-  return (
-    <div className="error-banner">
-      <span>⚠</span>
-      <span>{message}</span>
-    </div>
-  );
-}
+import SortMenu from "../components/SortMenu.jsx";
 
 // ---------------------------------------------------------------------------
 // Empty state for Endungen page
@@ -83,94 +73,23 @@ function EndungenEmptyState({ hasSearched, onExampleClick }) {
 // Adapted ResultsMeta for Endungen (shows "N Wörter gefunden mit Endung -x")
 // ---------------------------------------------------------------------------
 
-function EndungenResultsMeta({
-  suffix,
-  shownCount,
-  anywhere,
-  sortMode,
-  onSortMode,
-}) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef(null);
+const SORT_OPTIONS = [
+  { value: "balanced", label: "Ausgewogen", phrase: "ausgewogen" },
+  { value: "usefulness", label: "Häufigkeit", phrase: "nach Häufigkeit" },
+  { value: "alpha_asc", label: "A→Z", phrase: "alphabetisch A→Z" },
+  { value: "alpha_desc", label: "Z→A", phrase: "alphabetisch Z→A" },
+];
 
-  useEffect(() => {
-    if (!open) return;
-    function handleOutside(e) {
-      if (ref.current && !ref.current.contains(e.target)) setOpen(false);
-    }
-    document.addEventListener("mousedown", handleOutside);
-    return () => document.removeEventListener("mousedown", handleOutside);
-  }, [open]);
-
-  const SORT_OPTIONS = [
-    { value: "balanced", label: "Ausgewogen", phrase: "ausgewogen" },
-    { value: "usefulness", label: "Häufigkeit", phrase: "nach Häufigkeit" },
-    { value: "alpha_asc", label: "A→Z", phrase: "alphabetisch A→Z" },
-    { value: "alpha_desc", label: "Z→A", phrase: "alphabetisch Z→A" },
-  ];
-
-  const sortEntry = SORT_OPTIONS.find((s) => s.value === sortMode);
-  const sortLabel = sortEntry?.label || sortMode;
-
+function EndungenResultsMeta({ suffix, shownCount, anywhere, sortMode, onSortMode }) {
   return (
     <div className="results-meta-bar">
       <div className="results-meta-text">
         <span>
           <strong>{shownCount}</strong>{" "}
-          {anywhere
-            ? `Wörter mit „${suffix}“ gefunden`
-            : `Wörter auf „-${suffix}“ gefunden`}
+          {anywhere ? `Wörter mit „${suffix}“ gefunden` : `Wörter auf „-${suffix}“ gefunden`}
         </span>
       </div>
-
-      <div className="sort-dropdown" ref={ref}>
-        <span
-          className="sort-label"
-          onClick={() => setOpen((v) => !v)}
-          style={{ cursor: "pointer" }}
-        >
-          Sortiert {sortEntry?.phrase}
-        </span>
-        <button
-          className={`sort-icon-btn${open ? " open" : ""}`}
-          onClick={() => setOpen((v) => !v)}
-          title={`Sortierung: ${sortLabel}`}
-          type="button"
-        >
-          <svg
-            width="16"
-            height="13"
-            viewBox="0 0 16 13"
-            fill="none"
-            aria-hidden="true"
-          >
-            <path
-              d="M1 1.5h14M1 6.5h9M1 11.5h5"
-              stroke="currentColor"
-              strokeWidth="1.6"
-              strokeLinecap="round"
-            />
-          </svg>
-        </button>
-
-        {open && (
-          <div className="sort-dropdown-panel">
-            {SORT_OPTIONS.map((s) => (
-              <button
-                key={s.value}
-                type="button"
-                className={`sort-option${sortMode === s.value ? " active" : ""}`}
-                onClick={() => {
-                  onSortMode(s.value);
-                  setOpen(false);
-                }}
-              >
-                {s.label}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
+      <SortMenu modes={SORT_OPTIONS} value={sortMode} onChange={onSortMode} />
     </div>
   );
 }
@@ -306,10 +225,6 @@ export default function EndungenPage({
     [query, lang, anywhere, navigateOnSearch, router],
   );
 
-  function handleKeyDown(e) {
-    if (e.key === "Enter") runSearch();
-  }
-
   // On the endings landing, pick up a ?q= handed off from an SEO page.
   useEffect(() => {
     if (navigateOnSearch || hasSearched) return;
@@ -334,6 +249,7 @@ export default function EndungenPage({
   }, [lang]);
 
   function handleExampleClick(word) {
+    focusUnlessTouch(".search-input");
     setQuery(word);
     runSearch(word);
   }
@@ -367,6 +283,7 @@ export default function EndungenPage({
   function handleSearchFromDetail(word, detailLang) {
     setQuery(word);
     setLang(detailLang);
+    focusUnlessTouch(".search-input");
     runSearch(word);
   }
 
@@ -377,7 +294,7 @@ export default function EndungenPage({
         <SearchBar
           query={query}
           onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={handleKeyDown}
+          label="Wortendung"
           onSearch={() => runSearch()}
           placeholder="Endung eingeben, z. B. heit …"
           buttonLabel="Suchen"
@@ -399,11 +316,14 @@ export default function EndungenPage({
           <div className="filter-inner">
             <div
               className="filter-row"
+              role="group"
+              aria-label="Wo die Buchstaben stehen"
               style={{ justifyContent: "center", gap: "8px" }}
             >
               <button
                 type="button"
                 className={`pill${!anywhere ? " active" : ""}`}
+                aria-pressed={!anywhere}
                 onClick={() => handleAnywhereToggle(false)}
               >
                 Nur am Wortende
@@ -411,6 +331,7 @@ export default function EndungenPage({
               <button
                 type="button"
                 className={`pill${anywhere ? " active" : ""}`}
+                aria-pressed={anywhere}
                 onClick={() => handleAnywhereToggle(true)}
               >
                 Auch im Wortinneren
@@ -435,6 +356,13 @@ export default function EndungenPage({
 
       {/* Results section */}
       <div className="results-section">
+        <p className="sr-only" role="status">
+          {loading
+            ? "Suche läuft …"
+            : hasSearched && !error
+              ? `${displayResults.length || "Keine"} Wörter ${anywhere ? "mit" : "auf"} „${lastQuery}“ gefunden`
+              : ""}
+        </p>
         {error && <ErrorBanner message={error} />}
 
         {hasSearched && !loading && (
@@ -450,7 +378,7 @@ export default function EndungenPage({
         {loading ? (
           <SkeletonGrid />
         ) : displayResults.length > 0 ? (
-          <div className="results-grid">
+          <WordList label="Gefundene Wörter">
             {displayResults.map((result, i) => (
               <WordChip
                 key={`${result.word}-${result.language}-${i}`}
@@ -459,7 +387,7 @@ export default function EndungenPage({
                 onDetailClick={handleWordClick}
               />
             ))}
-          </div>
+          </WordList>
         ) : (
           !error && (
             <EndungenEmptyState

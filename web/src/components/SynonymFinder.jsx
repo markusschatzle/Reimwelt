@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 
 import { fetchSynonyms } from "../api.js";
 import ThesaurusCredit from "./ThesaurusCredit.jsx";
 import WordChip from "./WordChip.jsx";
+import WordList from "./WordList.jsx";
 
 // Synonyms for one word of the poem, grouped by meaning. `target` is
 // { word, syllables }. Mount it with a new `key` per word.
@@ -13,6 +14,9 @@ export default function SynonymFinder({ target, onInsert, onClose }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState(false);
   const [sameOnly, setSameOnly] = useState(false);
+  const titleRef = useRef(null);
+
+  useEffect(() => titleRef.current?.focus({ preventScroll: true }), []);
 
   useEffect(() => {
     let stale = false;
@@ -26,7 +30,7 @@ export default function SynonymFinder({ target, onInsert, onClose }) {
 
   useEffect(() => {
     function onKey(e) {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && !e.defaultPrevented) onClose();
     }
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
@@ -42,7 +46,7 @@ export default function SynonymFinder({ target, onInsert, onClose }) {
     <aside className="finder" aria-label={`Synonyme für ${word}`}>
       <div className="finder-head">
         <div>
-          <h2 className="finder-title">Synonyme für „{word}“</h2>
+          <h2 className="finder-title" ref={titleRef} tabIndex={-1}>Synonyme für „{word}“</h2>
           {data?.inflected && (
             <p className="finder-need">
               Grundform „{data.matched}“. Auch die Synonyme stehen in der Grundform.
@@ -59,8 +63,11 @@ export default function SynonymFinder({ target, onInsert, onClose }) {
           Nur Wörter mit {syllables === 1 ? "1 Silbe" : `${syllables} Silben`}, wie jetzt
         </label>
       </div>
-      <div className="finder-results" aria-live="polite">
-        {error && <p className="finder-note">Die Suche hat nicht geklappt. Versuch es gleich noch mal.</p>}
+      <p className="sr-only" role="status">
+        {data ? `${groups.flat().length || "Keine"} Synonyme für „${word}“` : error ? "" : "Suche läuft …"}
+      </p>
+      <div className="finder-results">
+        {error && <p className="finder-note" role="alert">Die Suche hat nicht geklappt. Versuch es gleich noch mal.</p>}
         {data && groups.length === 0 && (
           <p className="finder-note">
             {data.groups.length > 0
@@ -69,7 +76,7 @@ export default function SynonymFinder({ target, onInsert, onClose }) {
           </p>
         )}
         {groups.map((words, i) => (
-          <div key={i} className="synonym-group">
+          <WordList key={i} className="synonym-group" label={`Bedeutung ${i + 1}`}>
             {words.map((w) => {
               const shown = raise ? w.word[0].toUpperCase() + w.word.slice(1) : w.word;
               return (
@@ -82,7 +89,7 @@ export default function SynonymFinder({ target, onInsert, onClose }) {
                 />
               );
             })}
-          </div>
+          </WordList>
         ))}
         {groups.length > 0 && <ThesaurusCredit />}
       </div>

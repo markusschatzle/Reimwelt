@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { NavLink } from "../router.jsx";
+import { Chevron } from "./Listbox.jsx";
 import ThemeToggle from "./ThemeToggle.jsx";
 
 const WISSEN_LINKS = [
@@ -19,6 +20,7 @@ export default function Header() {
   const drawerRef = useRef(null);
   const burgerRef = useRef(null);
   const wissenRef = useRef(null);
+  const wissenBtnRef = useRef(null);
   const wissenCloseTimer = useRef(null);
   const wissenAnimTimer = useRef(null);
 
@@ -54,6 +56,17 @@ export default function Header() {
   function closeMenu() {
     setMenuOpen(false);
   }
+
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    function onKey(e) {
+      if (e.key !== "Escape") return;
+      setMenuOpen(false);
+      burgerRef.current?.focus();
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [menuOpen]);
 
   function handleWissenEnter() {
     if (wissenCloseTimer.current) clearTimeout(wissenCloseTimer.current);
@@ -112,6 +125,15 @@ export default function Header() {
           ref={wissenRef}
           onMouseEnter={handleWissenEnter}
           onMouseLeave={handleWissenLeave}
+          onKeyDown={(e) => {
+            if (e.key !== "Escape" || !wissenOpen) return;
+            e.preventDefault();
+            if (wissenRef.current.contains(document.activeElement)) wissenBtnRef.current.focus();
+            closeWissen();
+          }}
+          onBlur={(e) => {
+            if (wissenOpen && e.relatedTarget && !wissenRef.current.contains(e.relatedTarget)) closeWissen();
+          }}
         >
           <NavLink
             to="/wissenswelt"
@@ -122,6 +144,17 @@ export default function Header() {
           >
             Wissenswelt
           </NavLink>
+          {/* The menu opens on hover; this is the way in with a keyboard */}
+          <button
+            ref={wissenBtnRef}
+            type="button"
+            className="nav-dropdown-btn"
+            aria-label="Artikel der Wissenswelt"
+            aria-expanded={wissenOpen}
+            onClick={() => (wissenOpen ? closeWissen() : handleWissenEnter())}
+          >
+            <Chevron open={wissenOpen} />
+          </button>
           {wissenOpen && (
             <div
               className={`nav-dropdown-panel${wissenClosing ? " closing" : ""}`}
@@ -152,7 +185,8 @@ export default function Header() {
           ref={burgerRef}
           className={`burger-btn${menuOpen ? " open" : ""}`}
           onClick={() => setMenuOpen((v) => !v)}
-          aria-label="Menü öffnen"
+          aria-label={menuOpen ? "Menü schließen" : "Menü öffnen"}
+          aria-controls={menuOpen ? "mobile-nav" : undefined}
           aria-expanded={menuOpen}
           type="button"
         >
@@ -170,7 +204,16 @@ export default function Header() {
             onClick={closeMenu}
             aria-hidden="true"
           />
-          <div className="mobile-nav-drawer" ref={drawerRef}>
+          <nav
+            id="mobile-nav"
+            aria-label="Hauptmenü"
+            className="mobile-nav-drawer"
+            ref={drawerRef}
+            onBlur={(e) => {
+              const to = e.relatedTarget;
+              if (to && to !== burgerRef.current && !drawerRef.current.contains(to)) closeMenu();
+            }}
+          >
             <NavLink
               to="/reime"
               className={({ isActive }) =>
@@ -223,7 +266,7 @@ export default function Header() {
               <span className="mobile-nav-theme-label">Erscheinungsbild</span>
               <ThemeToggle />
             </div>
-          </div>
+          </nav>
         </>
       )}
     </header>

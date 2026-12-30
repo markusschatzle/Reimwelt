@@ -39,6 +39,17 @@ export async function analyzeWords(words, fallbackLang = null) {
   return (await res.json()).words;
 }
 
+// Words that look misspelled, with suggestions: { "Zeitt": ["Zeit"] }.
+export async function suggestWords(words, lang) {
+  const res = await fetch(`${API_BASE}/api/suggest`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ words, lang }),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return (await res.json()).suggestions;
+}
+
 // German synonyms grouped by meaning (poem editor).
 export async function fetchSynonyms(word) {
   const res = await fetch(`${API_BASE}/api/synonyms/${encodeURIComponent(word)}`);

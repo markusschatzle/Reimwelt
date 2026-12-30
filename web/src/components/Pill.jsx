@@ -25,6 +25,8 @@ export default function Pill({
 
   return (
     <button
+      type="button"
+      aria-pressed={active === undefined ? undefined : Boolean(active)}
       className={classes}
       onClick={onClick}
       disabled={disabled}

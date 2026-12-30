@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState, useRef, useEffect } from "react";
+import React, { useId, useState } from "react";
+import Listbox, { Chevron } from "./Listbox.jsx";
 import Pill from "./Pill.jsx";
 import { METER_LABELS, METER_PATTERNS, POS_LABELS } from "../constants.js";
 import { MeterDots } from "../views/wissenswelt/_widgets.jsx";
@@ -28,6 +29,7 @@ function InfoIcon() {
 
 function MeterInfoTooltip() {
   const [visible, setVisible] = useState(false);
+  const id = useId();
 
   const show = () => setVisible(true);
   const hide = () => setVisible(false);
@@ -38,6 +40,13 @@ function MeterInfoTooltip() {
         type="button"
         className="meter-info-btn"
         aria-label="Was ist ein Metrum?"
+        aria-describedby={id}
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && visible) {
+            e.preventDefault();
+            hide();
+          }
+        }}
         onMouseEnter={show}
         onMouseLeave={hide}
         onFocus={show}
@@ -46,6 +55,7 @@ function MeterInfoTooltip() {
         <InfoIcon />
       </button>
       <div
+        id={id}
         className={`meter-tooltip${visible ? " meter-tooltip--visible" : ""}`}
         role="tooltip"
         aria-hidden={!visible}
@@ -77,113 +87,47 @@ function MeterInfoTooltip() {
   );
 }
 
-function FilterDropdown({
-  label,
-  labelExtra,
-  value,
-  onChange,
-  options,
-  gridRows = false,
-}) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef(null);
+function FilterDropdown({ label, labelExtra, value, onChange, options, gridRows = false }) {
   const current = options.find((o) => o.value === value);
-  const panelId = `filter-dd-${(label || "options").toLowerCase()}`;
-
-  useEffect(() => {
-    if (!open) return;
-    function handleOutside(e) {
-      if (ref.current && !ref.current.contains(e.target)) setOpen(false);
-    }
-    document.addEventListener("mousedown", handleOutside);
-    return () => document.removeEventListener("mousedown", handleOutside);
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    function handleKey(e) {
-      if (e.key === "Escape") setOpen(false);
-    }
-    document.addEventListener("keydown", handleKey);
-    return () => document.removeEventListener("keydown", handleKey);
-  }, [open]);
 
   return (
-    <div className="filter-dropdown-group" ref={ref}>
-      {label && (
-        <span className="filter-label-row">
-          <span className="lang-label">{label}</span>
-          {labelExtra}
-        </span>
-      )}
-      <button
-        className={`lang-trigger${open ? " open" : ""}`}
-        onClick={() => setOpen((v) => !v)}
-        type="button"
-        aria-expanded={open}
-        aria-haspopup="listbox"
-        aria-controls={panelId}
+    <div className="filter-dropdown-group">
+      <span className="filter-label-row">
+        <span className="lang-label" aria-hidden="true">{label}</span>
+        {labelExtra}
+      </span>
+      <Listbox
+        label={label}
+        value={value ?? null}
+        valueText={current ? current.label : "Alle"}
+        onChange={onChange}
+        triggerClass="lang-trigger"
+        panelClass={`filter-dd-panel${gridRows ? " filter-dd-panel--grid" : ""}`}
+        optionClass="filter-dd-option"
+        options={[
+          { value: null, text: "Alle", node: <span className="filter-dd-option-label">Alle</span> },
+          ...options.map((o) => ({
+            value: o.value,
+            text: o.label,
+            className: gridRows && o.extra ? "filter-dd-option--grid" : "",
+            node: (
+              <>
+                <span className="filter-dd-option-label">{o.label}</span>
+                {o.extra}
+                <span className="pill-count">{o.count}</span>
+              </>
+            ),
+          })),
+        ]}
       >
-        <span className="lang-trigger-label">
-          {current ? current.label : "Alle"}
-        </span>
-        {current && (
-          <span className="filter-dropdown-count">{current.count}</span>
+        {(open) => (
+          <>
+            <span className="lang-trigger-label">{current ? current.label : "Alle"}</span>
+            {current && <span className="filter-dropdown-count">{current.count}</span>}
+            <Chevron open={open} />
+          </>
         )}
-        <svg
-          className={`lang-chevron${open ? " open" : ""}`}
-          width="10"
-          height="6"
-          viewBox="0 0 10 6"
-          fill="none"
-        >
-          <path
-            d="M1 1l4 4 4-4"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-      </button>
-
-      {open && (
-        <div
-          id={panelId}
-          className={`filter-dd-panel${gridRows ? " filter-dd-panel--grid" : ""}`}
-          role="listbox"
-        >
-          <button
-            type="button"
-            role="option"
-            aria-selected={!value}
-            className={`filter-dd-option${!value ? " active" : ""}`}
-            onClick={() => {
-              onChange(null);
-              setOpen(false);
-            }}
-          >
-            <span className="filter-dd-option-label">Alle</span>
-          </button>
-          {options.map((o) => (
-            <button
-              key={o.value}
-              type="button"
-              role="option"
-              aria-selected={o.value === value}
-              className={`filter-dd-option${gridRows && o.extra ? " filter-dd-option--grid" : ""}${o.value === value ? " active" : ""}`}
-              onClick={() => {
-                onChange(o.value);
-                setOpen(false);
-              }}
-            >
-              <span className="filter-dd-option-label">{o.label}</span>
-              {o.extra}
-              <span className="pill-count">{o.count}</span>
-            </button>
-          ))}
-        </div>
-      )}
+      </Listbox>
     </div>
   );
 }
@@ -235,7 +179,7 @@ export default function FilterBar({
     <div className="filter-bar">
       <div className="filter-inner">
         {/* Row 1: Silben */}
-        <div className="filter-row">
+        <div className="filter-row" role="group" aria-label="Silbenzahl">
           {syllables.map((n) => {
             const count = syllableCounts?.[n] || 0;
             return (

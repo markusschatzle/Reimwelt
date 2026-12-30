@@ -6,6 +6,7 @@ Endpoints:
   GET  /api/word/{word}  — full word detail from the DB
   GET  /api/synonyms/{word} — German synonyms grouped by meaning
   POST /api/analyze      — syllables, stress and rhyme part for a batch of words
+  POST /api/suggest      — "did you mean" for words that look misspelled
 
 Run:
   uvicorn api:app --reload --port 8000
@@ -34,6 +35,7 @@ from pydantic import BaseModel, Field
 
 from meanings import find_meanings
 from thesaurus import find_synonyms, plain_synonyms
+from typos import suggest
 
 load_dotenv()
 
@@ -434,6 +436,30 @@ def post_analyze(req: AnalyzeRequest) -> dict[str, Any]:
                 )
         out[token] = entry
     return {"words": out}
+
+
+# ---------------------------------------------------------------------------
+# POST /api/suggest: "did you mean" (search and poem editor)
+# ---------------------------------------------------------------------------
+
+class SuggestRequest(BaseModel):
+    words: list[str] = Field(..., min_length=1, max_length=60)
+    lang: str = Field("de", min_length=2, max_length=10)
+
+
+@app.post("/api/suggest")
+def post_suggest(req: SuggestRequest) -> dict[str, Any]:
+    """Only words that look misspelled are in the answer, with 1 to 3 suggestions."""
+    from rhyme_engine import get_db  # noqa: PLC0415
+
+    try:
+        with get_db() as conn:
+            found = {w: suggest(conn, w, req.lang) for w in dict.fromkeys(req.words)}
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"DB query failed: {exc}") from exc
+    return {"suggestions": {w: s for w, s in found.items() if s}}
 
 
 # ---------------------------------------------------------------------------

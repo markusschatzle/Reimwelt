@@ -68,18 +68,16 @@ function IconInfo() {
   );
 }
 
-// `lang` lets the browser hyphenate long words by the rules of their language.
-function HighlightRhyme({ word, lang }) {
-  return <span className="chip-word" lang={lang}>{word}</span>;
-}
-
-// With `onInsert` (poem editor) a click on the word puts it into the text.
+// Goes inside a <WordList>. A click on the word shows "copy" and "details"; with
+// `onInsert` (poem editor) it puts the word into the text. `lang` lets the browser
+// hyphenate long words, and a screen reader pronounce them, in their language.
 export default function WordChip({ result, onDetailClick, index, onInsert, note }) {
   // Cap the stagger at 0.2 s, so that long lists are readable at once.
   const delay = `${Math.min(index, 10) * 20}ms`;
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const ref = useRef(null);
+  const wordRef = useRef(null);
   const timerRef = useRef(null);
 
   useEffect(() => {
@@ -101,24 +99,30 @@ export default function WordChip({ result, onDetailClick, index, onInsert, note 
     e.stopPropagation();
     navigator.clipboard.writeText(result.word).catch(() => {});
     setCopied(true);
-    window.dispatchEvent(new CustomEvent("word-copied"));
+    window.dispatchEvent(new CustomEvent("word-copied", { detail: result.word }));
     if (timerRef.current) clearTimeout(timerRef.current);
     timerRef.current = setTimeout(() => {
       setCopied(false);
-      setOpen(false);
+      close();
     }, 900);
   }
 
   function handleDetail(e) {
     e.stopPropagation();
+    if (!onInsert) close();
     onDetailClick(result);
+  }
+
+  // The buttons are about to disappear, so a focus on them goes back to the word.
+  function close() {
+    if (ref.current?.querySelector(".chip-icons")?.contains(document.activeElement)) wordRef.current.focus();
     setOpen(false);
   }
 
   if (onInsert) {
     return (
-      <div className="word-chip word-chip--insert" style={{ "--chip-delay": delay }}>
-        <button type="button" className="chip-insert" onClick={() => onInsert(result)} title="Einsetzen">
+      <div role="listitem" className="word-chip word-chip--insert" style={{ "--chip-delay": delay }}>
+        <button type="button" className="chip-insert" data-word onClick={() => onInsert(result)} title="Einsetzen">
           <span className="chip-word" lang={result.language}>{result.word}</span>
           {note && <span className="chip-note">{note}</span>}
         </button>
@@ -140,17 +144,27 @@ export default function WordChip({ result, onDetailClick, index, onInsert, note 
   return (
     <div
       ref={ref}
+      role="listitem"
       className={`word-chip${open ? " word-chip--open" : ""}`}
       style={{ "--chip-delay": delay }}
-      onClick={() => setOpen((v) => !v)}
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && open) {
+          e.preventDefault();
+          close();
+        }
+      }}
     >
-      <HighlightRhyme word={result.word} lang={result.language} />
-      {note && <span className="chip-note">{note}</span>}
+      <button ref={wordRef} type="button" className="chip-toggle" data-word aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        <span className="chip-word" lang={result.language}>{result.word}</span>
+        {note && <span className="chip-note">{note}</span>}
+      </button>
       <div className="chip-icons">
         <button
+          type="button"
           className={`chip-icon-btn chip-copy-btn${copied ? " is-copied" : ""}`}
           onClick={handleCopy}
           title="Kopieren"
+          aria-label={`„${result.word}“ kopieren`}
         >
           <span className="chip-icon-wrap">
             <IconCopy />
@@ -159,9 +173,11 @@ export default function WordChip({ result, onDetailClick, index, onInsert, note 
         </button>
         {onDetailClick && (
           <button
+            type="button"
             className="chip-icon-btn"
             onClick={handleDetail}
             title="Details"
+            aria-label={`Details zu „${result.word}“`}
           >
             <IconInfo />
           </button>

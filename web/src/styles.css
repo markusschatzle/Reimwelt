@@ -165,6 +165,12 @@
   --radius-md: 10px;
   --radius-lg: 20px;
 
+  /* Dropdown menus: the panel's corner follows the options inside it
+     (option radius + padding + 1px border), so both curves run parallel */
+  --menu-pad: 5px;
+  --radius-menu-item: 10px;
+  --radius-menu: calc(var(--radius-menu-item) + var(--menu-pad) + 1px);
+
   /* Shadows */
   --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.06);
   --shadow-md: 0 3px 10px rgba(0, 0, 0, 0.08);
@@ -749,9 +755,9 @@ body {
   min-width: 180px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-menu);
   box-shadow: var(--shadow-md);
-  padding: 4px;
+  padding: var(--menu-pad);
   z-index: 100;
   display: flex;
   flex-direction: column;
@@ -777,7 +783,7 @@ body {
   width: 100%;
   padding: 7px 8px;
   border: none;
-  border-radius: 7px;
+  border-radius: var(--radius-menu-item);
   background: transparent;
   font-size: 0.84rem;
   font-family: var(--font-sans);
@@ -853,9 +859,9 @@ body {
   width: max-content;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-menu);
   box-shadow: var(--shadow-md);
-  padding: 6px;
+  padding: var(--menu-pad);
   z-index: 100;
   display: flex;
   flex-direction: column;
@@ -870,7 +876,7 @@ body {
   width: 100%;
   padding: 7px 10px;
   border: none;
-  border-radius: 7px;
+  border-radius: var(--radius-menu-item);
   background: transparent;
   font-size: 0.84rem;
   font-family: var(--font-sans);
@@ -969,7 +975,6 @@ body {
 .meter-info-btn:hover,
 .meter-info-btn:focus-visible {
   color: var(--accent);
-  outline: none;
 }
 
 /* ── Meter tooltip ───────────────────────────────────────────── */
@@ -1143,32 +1148,39 @@ body {
   gap: 6px;
 }
 
+.sort-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  font-family: var(--font-sans);
+  cursor: pointer;
+}
+
 .sort-label {
   font-size: 0.86rem;
   color: var(--text-muted);
   white-space: nowrap;
-  cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: 4px;
 }
 
-.sort-icon-btn {
+.sort-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 30px;
   height: 30px;
-  border-radius: var(--radius-md);
-  border: none;
-  background: transparent;
   color: var(--text-secondary);
-  cursor: pointer;
   transition: color var(--t-fast);
 }
 
-.sort-icon-btn:hover,
-.sort-icon-btn.open {
+.sort-trigger:hover .sort-icon,
+.sort-trigger.open .sort-icon {
   color: var(--accent);
 }
 
@@ -1190,9 +1202,9 @@ body {
   min-width: 130px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-menu);
   box-shadow: var(--shadow-md);
-  padding: 5px;
+  padding: var(--menu-pad);
   z-index: 100;
   display: flex;
   flex-direction: column;
@@ -1204,7 +1216,7 @@ body {
   width: 100%;
   padding: 7px 10px;
   border: none;
-  border-radius: 7px;
+  border-radius: var(--radius-menu-item);
   background: transparent;
   font-size: 0.84rem;
   font-family: var(--font-sans);
@@ -1297,6 +1309,36 @@ body {
   overflow-wrap: anywhere; /* wrap long compounds instead of overflowing */
 }
 
+.chip-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  font-family: inherit;
+  text-align: left;
+  cursor: inherit;
+}
+
+/* The whole chip is the button */
+.chip-toggle::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.chip-toggle:focus-visible {
+  outline: none;
+}
+
+.chip-toggle:focus-visible::after {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: var(--radius-md);
+}
+
 .chip-ipa {
   font-family: var(--font-mono);
   font-size: 0.7rem;
@@ -1320,9 +1362,11 @@ body {
   padding: 3px 5px;
   box-shadow: var(--shadow-md);
   opacity: 0;
+  visibility: hidden; /* keeps the buttons away from Tab and screen readers */
   pointer-events: none;
   transition:
     opacity var(--t-fast),
+    visibility var(--t-fast),
     transform var(--t-fast);
   z-index: 20;
   white-space: nowrap;
@@ -1330,6 +1374,7 @@ body {
 
 .word-chip--open .chip-icons {
   opacity: 1;
+  visibility: visible;
   pointer-events: auto;
   transform: translateX(-50%) translateY(0);
 }
@@ -1424,25 +1469,17 @@ body {
     box-shadow: none;
     padding: 0;
     border-radius: 0;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity var(--t-fast);
+    transition:
+      opacity var(--t-fast),
+      visibility var(--t-fast);
   }
 
-  /* Suppress mobile open-state on desktop */
-  .word-chip--open .chip-icons {
-    opacity: 0;
-    pointer-events: none;
-    transform: translateY(-50%);
-  }
-
+  .word-chip--open .chip-icons,
   .word-chip:hover .chip-icons {
     opacity: 1;
+    visibility: visible;
     pointer-events: auto;
-  }
-
-  .word-chip--open .chip-word {
-    color: var(--text);
+    transform: translateY(-50%);
   }
 
   .word-chip:hover .chip-word {
@@ -2373,9 +2410,9 @@ body {
   min-width: 200px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius-chip);
+  border-radius: var(--radius-menu);
   box-shadow: var(--shadow-md);
-  padding: 5px;
+  padding: var(--menu-pad);
   display: flex;
   flex-direction: column;
   gap: 1px;
@@ -2410,6 +2447,25 @@ body {
   pointer-events: none;
 }
 
+/* Only there for the keyboard, with a mouse the menu opens on hover */
+.nav-dropdown-btn {
+  position: absolute;
+  left: 100%;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+}
+
+.nav-dropdown-btn:not(:focus-visible):not([aria-expanded="true"]) {
+  opacity: 0;
+  pointer-events: none;
+}
+
 .nav-dropdown-link {
   font-family: var(--font-sans);
   font-size: 0.875rem;
@@ -2417,7 +2473,7 @@ body {
   color: var(--text-secondary);
   text-decoration: none;
   padding: 8px 12px;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-menu-item);
   transition:
     color var(--t-base),
     background var(--t-base);
@@ -3872,15 +3928,6 @@ html.theme-transitioning *::after {
   padding: 0 20px;
 }
 
-.poem-sr {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 /* --- Tools at the side --- */
 .poem-rail {
   position: sticky;
@@ -4001,7 +4048,7 @@ html.theme-transitioning *::after {
   width: 100%;
   padding: 9px 12px;
   border: none;
-  border-radius: 12px;
+  border-radius: 11px;
   background: none;
   font-family: var(--font-sans);
   text-align: left;
@@ -4332,6 +4379,13 @@ html.theme-transitioning *::after {
   background: var(--brand-hover);
 }
 
+/* The mirror's text is invisible, so the line needs a colour of its own */
+.poem-word.is-typo {
+  text-decoration: underline wavy var(--text-secondary) 1px;
+  text-underline-offset: 5px;
+  text-decoration-skip-ink: none;
+}
+
 .poem-facts {
   min-height: 1.5em;
   margin: 0;
@@ -4375,6 +4429,11 @@ html.theme-transitioning *::after {
   flex-wrap: wrap;
   gap: 2px;
   margin: 5px -7px 0;
+}
+
+.word-popup--spelling {
+  width: max-content;
+  max-width: min(300px, 100%);
 }
 
 .word-popup-words button {
@@ -4901,4 +4960,83 @@ html.theme-transitioning *::after {
   .finder {
     animation: none;
   }
+}
+
+/* ============================================================
+   Accessibility helpers
+   ============================================================ */
+
+/* Only for screen readers */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* :where() keeps this weaker than every component's own focus style */
+:where(a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Focused by script only, to tell screen readers where they are */
+:where([tabindex="-1"]:not(button, a, input):focus) {
+  outline: none;
+}
+
+[role="option"]:focus-visible {
+  outline-offset: -2px;
+}
+
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 400;
+  padding: 10px 16px;
+  border-radius: var(--radius-md);
+  background: var(--brand);
+  color: var(--on-brand);
+  font: 600 0.9rem var(--font-sans);
+  text-decoration: none;
+}
+
+.skip-link:not(:focus) {
+  transform: translateY(-200%);
+}
+
+/* Wrapper without a box, so the menus are placed relative to the group around it */
+.listbox-wrap {
+  display: contents;
+}
+
+/* ============================================================
+   "Meintest du …?"
+   ============================================================ */
+
+.did-you-mean {
+  margin: 0 0 14px;
+  font-size: 0.94rem;
+  color: var(--text-secondary);
+}
+
+.did-you-mean button {
+  padding: 2px 0;
+  border: none;
+  background: none;
+  font: 600 1em var(--font-sans);
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--brand);
+  text-decoration-thickness: 3px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.finder-results .did-you-mean {
+  padding: 0 10px;
 }

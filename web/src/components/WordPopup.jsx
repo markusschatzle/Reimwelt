@@ -67,9 +67,52 @@ function Row({ title, hint, words, onPick, onAll, allLabel }) {
   );
 }
 
+// Suggestions for a word that looks misspelled.
+export function SpellingRow({ word, suggestions, lang, onPick, onIgnore }) {
+  return (
+    <div className="word-popup-row">
+      <p className="word-popup-title">
+        Meintest du … <span>statt „{word}“</span>
+      </p>
+      <div className="word-popup-words">
+        {suggestions.map((w) => (
+          <button key={w} type="button" lang={lang} onClick={() => onPick(w)}>
+            {w}
+          </button>
+        ))}
+        <button type="button" className="is-all" onClick={onIgnore}>
+          Ignorieren
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// The same below the word the caret is in, for phones and the keyboard. Comes right
+// after the text, so Tab leads into it.
+export function SpellingPopup({ left, top, onClose, ...row }) {
+  return (
+    <div
+      className="word-popup word-popup--spelling"
+      style={{ left, top }}
+      role="group"
+      aria-label={`Vorschläge für ${row.word}`}
+      onMouseDown={(e) => e.preventDefault()} // keep the caret where it is
+      onPointerMove={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape") return;
+        e.preventDefault();
+        onClose();
+      }}
+    >
+      <SpellingRow {...row} />
+    </div>
+  );
+}
+
 // Quick rhymes and synonyms for the word under the mouse. Always opens below the
 // word, the stress marks are above it.
-export default function WordPopup({ word, lang, left, top, onRhyme, onSynonym, onAllRhymes, onAllSynonyms, ...hover }) {
+export default function WordPopup({ word, lang, left, top, onRhyme, onSynonym, onAllRhymes, onAllSynonyms, spelling, ...hover }) {
   const rhymes = useWords("rhymes", word, lang);
   const synonyms = useWords("synonyms", word, lang);
   const hint = rhymes === null ? "suche …" : rhymes === false ? "gerade nicht erreichbar" : "nichts gefunden";
@@ -83,6 +126,7 @@ export default function WordPopup({ word, lang, left, top, onRhyme, onSynonym, o
       onMouseDown={(e) => e.preventDefault()} // keep the caret where it is
       {...hover}
     >
+      {spelling}
       <Row
         title="Reime"
         hint={rhymes?.length ? "am Cursor einsetzen" : hint}

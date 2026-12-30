@@ -3,7 +3,7 @@ import pytest
 
 import phonetics
 from phonetics import (
-    clean_ipa, extract_rhyme_part, extract_stress_pattern, normalize_rhyme_ipa,
+    clean_ipa, correct_ipa, extract_rhyme_part, extract_stress_pattern, normalize_rhyme_ipa,
 )
 
 # The same ending in the notations found in the database (Wiktionary / eSpeak).
@@ -91,3 +91,25 @@ def test_espeak_gets_words_not_options(monkeypatch):
 ])
 def test_german_r_is_not_a_syllable(word, ipa, count):
     assert extract_stress_pattern(ipa, word, "de")[1] == count
+
+
+@pytest.mark.parametrize("word,ipa,expected", [
+    ("größte", "ɡɾˈœstə", "ɡɾˈøːstə"),
+    ("Fußboden", "fˈʊsboːdən", "fˈuːsboːdən"),
+    ("spaßig", "ʃpˈɑsɪç", "ʃpˈaːsɪç"),
+    ("Straßenbild", "ʃtɾˈɑsənbˌɪlt", "ʃtɾˈaːsənbˌɪlt"),
+    ("Größe", "ɡɾˈøːsə", "ɡɾˈøːsə"),
+    ("tröstet", "tɾˈœstət", "tɾˈøːstət"),
+    ("hustet", "hˈʊstət", "hˈuːstət"),
+    ("Schuster", "ʃˈuːstɜ", "ʃˈuːstɜ"),
+    ("Pusteln", "pˈʊstəln", "pˈʊstəln"),
+    ("nichtrostend", "nˈɪçtrɔstənt", "nˈɪçtrɔstənt"),
+    ("flüstert", "flˈʏstɜt", "flˈʏstɜt"),
+    # short in names and old spellings
+    ("Meßkirch", "ˈmɛsˌkɪʁç", "ˈmɛsˌkɪʁç"),
+    ("Roßbach", "rˈɔsbax", "rˈɔsbax"),
+    ("Gebirgspaß", "ɡəbˈɪɾksˌpas", "ɡəbˈɪɾksˌpas"),
+    ("Rußland", "ˈʁʊslant", "ˈʁʊslant"),
+])
+def test_long_vowel_before_eszett(word, ipa, expected):
+    assert correct_ipa(ipa, word, "de") == expected

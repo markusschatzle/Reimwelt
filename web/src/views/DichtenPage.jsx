@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { analyzeWords } from "../api.js";
 import { METER_LABELS } from "../constants.js";
@@ -19,7 +19,8 @@ import ConfirmDialog from "../components/ConfirmDialog.jsx";
 import PoemRail from "../components/PoemRail.jsx";
 import RhymeFinder from "../components/RhymeFinder.jsx";
 import SynonymFinder from "../components/SynonymFinder.jsx";
-import WordPopup from "../components/WordPopup.jsx";
+import WordPopup, { SpellingPopup, SpellingRow } from "../components/WordPopup.jsx";
+import { useSpelling } from "../useSpelling.js";
 
 const STORAGE_KEY = "reimwelt-poem";
 const LOOKUP_DELAY = 250;
@@ -27,6 +28,22 @@ const LOOKUP_BATCH = 200;
 const HOVER_DELAY = 450;
 const HOVER_LEAVE = 250;
 const POPUP_WIDTH = 300;
+
+// Read out for a verse: "Vers 3: 7 von 11 Silben, Reim a"
+function describeLine(line, typoOf) {
+  const inWords = line.template?.kind === "words";
+  const have = inWords ? line.words : line.count;
+  const size = line.template?.size || 0;
+  const unit = inWords ? (have === 1 ? "Wort" : "Wörter") : have === 1 ? "Silbe" : "Silben";
+  const typos = line.tokens.filter((t) => typoOf(t)).map((t) => `„${t.text}“`);
+  return [
+    `Vers ${line.formIndex + 1}: ${have}${size > 0 && size !== have ? ` von ${size}` : ""} ${unit}`,
+    line.letter && `Reim ${line.letter}`,
+    typos.length > 0 && `vielleicht falsch geschrieben: ${typos.join(", ")}`,
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
 
 // ---------------------------------------------------------------------------
 // Small parts
@@ -57,7 +74,7 @@ function SearchIcon() {
 
 // The same text as in the textarea, but invisible: it only carries the stress
 // marks and the outline, so both always sit exactly under the right letters.
-function MirrorText({ line, aim, showStress, showOutline, onToggleSyllable }) {
+function MirrorText({ line, aim, typoOf, showStress, showOutline, onToggleSyllable }) {
   const out = [];
   let at = line.start;
   for (const token of line.tokens) {
@@ -84,7 +101,7 @@ function MirrorText({ line, aim, showStress, showOutline, onToggleSyllable }) {
       );
     });
     out.push(
-      <span key={`w${token.start}`} className={`poem-word${token.start === aim ? " is-aim" : ""}`} data-start={token.start}>
+      <span key={`w${token.start}`} className={`poem-word${token.start === aim ? " is-aim" : ""}${typoOf(token) ? " is-typo" : ""}`} data-start={token.start}>
         {showStress ? syllables : token.text}
       </span>,
     );
@@ -108,6 +125,10 @@ export default function DichtenPage({ lang: siteLang = "de" }) {
   const [formId, setFormId] = useState(null);
   const [showStress, setShowStress] = useState(true);
   const [showOutline, setShowOutline] = useState(true);
+  const [showSpelling, setShowSpelling] = useState(true);
+  const [ignored, setIgnored] = useState([]); // words that are right as they are, in lower case
+  const [spellingAt, setSpellingAt] = useState(null); // where the suggestions for the word at the caret go
+  const [status, setStatus] = useState(""); // read out by screen readers
   const [langChoice, setLangChoice] = useState("auto");
   const [caret, setCaret] = useState(0);
   const [words, setWords] = useState({});
@@ -142,6 +163,8 @@ export default function DichtenPage({ lang: siteLang = "de" }) {
         setFormId(findForm(d.formId) ? d.formId : null);
         setShowStress(d.showStress !== false);
         setShowOutline(d.showOutline !== false);
+        setShowSpelling(d.showSpelling !== false);
+        setIgnored(Array.isArray(d.ignored) ? d.ignored : []);
         setLangChoice(d.langChoice || "auto");
         const end = (d.text || "").length;
         setCaret(end);
@@ -167,14 +190,14 @@ export default function DichtenPage({ lang: siteLang = "de" }) {
       try {
         localStorage.setItem(
           STORAGE_KEY,
-          JSON.stringify({ text, marks, formId, showStress, showOutline, langChoice }),
+          JSON.stringify({ text, marks, formId, showStress, showOutline, showSpelling, ignored, langChoice }),
         );
       } catch {
         // Private mode without storage: the poem just isn't kept.
       }
     }, 300);
     return () => clearTimeout(t);
-  }, [text, marks, formId, showStress, showOutline, langChoice]);
+  }, [text, marks, formId, showStress, showOutline, showSpelling, ignored, langChoice]);
 
   // --- analysis ---
   const detected = useMemo(() => detectLang(text, words), [text, words]);
@@ -186,6 +209,10 @@ export default function DichtenPage({ lang: siteLang = "de" }) {
   );
   const active = useMemo(() => text.slice(0, caret).split("\n").length - 1, [text, caret]);
 
+  // The word being typed isn't finished, so it is neither checked nor transcribed yet.
+  const typing = text.slice(0, caret).match(/[\p{L}'’]+$/u)?.[0];
+  const typoOf = useSpelling({ text, typing, lang, enabled: showSpelling, ignored });
+
   // The button may be gone after an edit or a caret move, without a leave event.
   useEffect(() => setAim(null), [text, active]);
 
@@ -193,8 +220,6 @@ export default function DichtenPage({ lang: siteLang = "de" }) {
   useEffect(() => {
     const all = [...new Set(wordsOf(text))].filter((w) => w.length <= 60);
     const fresh = all.filter((w) => !words[w]);
-    // The word being typed isn't finished, so don't transcribe "Schm" yet.
-    const typing = text.slice(0, caret).match(/[\p{L}'’]+$/u)?.[0];
     const unknown = all.filter(
       (w) => w !== typing && needsFallback(words[w], lang) && !triedFallback.current.has(`${lang}:${w}`),
     );
@@ -217,7 +242,7 @@ export default function DichtenPage({ lang: siteLang = "de" }) {
       stale = true;
       clearTimeout(t);
     };
-  }, [text, words, lang, caret]);
+  }, [text, words, lang, typing]);
 
   // React's onSelect misses a caret moved without key or mouse, for example with
   // the drag handle on phones.
@@ -289,8 +314,70 @@ export default function DichtenPage({ lang: siteLang = "de" }) {
     let end = token.start;
     let k = token.parts.findIndex((p) => (end += p.length) >= caret);
     if (k < 0) k = token.parts.length - 1;
-    toggleSyllable(token, k, token.resolved[k] !== 1);
+    const stress = token.resolved[k] !== 1;
+    toggleSyllable(token, k, stress);
+    setStatus(`„${token.parts[k]}“ ${stress ? "betont" : "unbetont"}`);
   }
+
+  // --- spelling of the word at the caret ---
+  const typoAtCaret = !searching && typoOf(wordAtCaret);
+  const typoStart = typoAtCaret ? wordAtCaret.start : null;
+  const typoWord = typoAtCaret ? wordAtCaret.text : null;
+  useLayoutEffect(() => {
+    const el = typoStart !== null && sheetRef.current.querySelector(`.poem-word[data-start="${typoStart}"]`);
+    if (!el) {
+      setSpellingAt(null);
+      return;
+    }
+    const boxes = el.getClientRects();
+    const box = boxes[boxes.length - 1];
+    const sheet = sheetRef.current.getBoundingClientRect();
+    const width = Math.min(POPUP_WIDTH, sheet.width);
+    setSpellingAt({
+      start: typoStart,
+      left: Math.max(0, Math.min(box.left - sheet.left - 14, sheet.width - width)),
+      top: box.bottom - sheet.top + 6, // keeps the wavy line visible
+    });
+    setStatus(`„${typoWord}“ ist vielleicht falsch geschrieben. Mit Tab zu den Vorschlägen.`);
+  }, [typoStart, typoWord]);
+
+  function fixSpelling(token, word) {
+    replaceRange(token.start, token.start + token.text.length, word);
+    setStatus(`Ersetzt durch „${word}“`);
+  }
+
+  function ignoreSpelling(token) {
+    setIgnored((all) => [...all, token.text.toLowerCase()]);
+    setHover(null);
+    areaRef.current?.focus();
+  }
+
+  const spellingProps = (token) => ({
+    word: token.text,
+    suggestions: typoOf(token),
+    lang,
+    onPick: (w) => fixSpelling(token, w),
+    onIgnore: () => ignoreSpelling(token),
+  });
+
+  // --- read out a verse once it is written: after the caret leaves an edited one ---
+  const latest = useRef(null);
+  latest.current = { poem, typoOf };
+  const entered = useRef({ index: 0, text: "" });
+  useEffect(() => {
+    const { index, text: before } = entered.current;
+    const now = poem.lines[active]?.text ?? "";
+    const left = poem.lines[index];
+    entered.current = { index: active, text: now };
+    if (index === active || !restored.current || !left || left.blank || left.text === before) return undefined;
+    // Wait for the dictionary, so that the count isn't an estimate.
+    const t = setTimeout(() => {
+      const line = latest.current.poem.lines[index];
+      if (line && !line.blank) setStatus(describeLine(line, latest.current.typoOf));
+    }, 900);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active]);
 
   // --- rhyme search ---
   const canSearch = (line) =>
@@ -409,6 +496,12 @@ export default function DichtenPage({ lang: siteLang = "de" }) {
   }, []);
 
   function handleKeyDown(e) {
+    if (e.key === "Escape" && (hover || spellingAt)) {
+      e.preventDefault();
+      setHover(null);
+      setSpellingAt(null);
+      return;
+    }
     if (!(e.ctrlKey || e.metaKey)) return;
     if (e.key === ".") {
       e.preventDefault();
@@ -423,6 +516,7 @@ export default function DichtenPage({ lang: siteLang = "de" }) {
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
+      setStatus("Gedicht kopiert");
       setTimeout(() => setCopied(false), 1600);
     } catch {
       areaRef.current?.select();
@@ -469,7 +563,7 @@ export default function DichtenPage({ lang: siteLang = "de" }) {
 
   return (
     <div className={`poem-page${searching ? " has-finder" : ""}`}>
-      <h1 className="poem-sr">Gedicht schreiben</h1>
+      <h1 className="sr-only">Gedicht schreiben</h1>
       <PoemRail
         form={form}
         onForm={chooseForm}
@@ -477,6 +571,8 @@ export default function DichtenPage({ lang: siteLang = "de" }) {
         onShowStress={setShowStress}
         showOutline={showOutline}
         onShowOutline={setShowOutline}
+        showSpelling={showSpelling}
+        onShowSpelling={["de", "en"].includes(lang) ? setShowSpelling : null}
         langChoice={langChoice}
         detected={detected}
         onLang={setLangChoice}
@@ -491,7 +587,7 @@ export default function DichtenPage({ lang: siteLang = "de" }) {
 
       <div className="poem-main">
         <div className="poem-sheet" ref={sheetRef} onPointerMove={handlePointerMove} onPointerLeave={leaveWord}>
-          <div className="poem-mirror">
+          <div className="poem-mirror" role="group" aria-label="Silben und Reime">
             {poem.lines.map((line, i) => {
               // Once you've moved on, a short verse counts as intended. Only fixed
               // forms and explicit gaps keep pointing at it.
@@ -505,13 +601,17 @@ export default function DichtenPage({ lang: siteLang = "de" }) {
               return (
                 <div key={i} className={`poem-line${i === active ? " is-active" : ""}`}>
                   {!line.blank && (
-                    <span className="poem-number" aria-hidden="true">
-                      {line.formIndex + 1}
-                    </span>
+                    <>
+                      <span className="sr-only">{describeLine(line, typoOf)}</span>
+                      <span className="poem-number" aria-hidden="true">
+                        {line.formIndex + 1}
+                      </span>
+                    </>
                   )}
                   <MirrorText
                     line={line}
                     aim={aim}
+                    typoOf={typoOf}
                     showStress={showStress}
                     showOutline={showOutline && open}
                     onToggleSyllable={toggleSyllable}
@@ -543,12 +643,12 @@ export default function DichtenPage({ lang: siteLang = "de" }) {
                       </span>
                     )}
                     {!line.blank && (
-                      <span className="poem-count" title={words_ ? "Wörter" : "Silben"}>
+                      <span className="poem-count" aria-hidden="true" title={words_ ? "Wörter" : "Silben"}>
                         {have}
                         {size > 0 && size !== have ? `/${size}` : ""}
                       </span>
                     )}
-                    <span className={`poem-letter${line.rhymed ? " is-rhymed" : ""}`}>
+                    <span aria-hidden="true" className={`poem-letter${line.rhymed ? " is-rhymed" : ""}`}>
                       {line.letter || (line.blank && showOutline ? line.template?.rhyme : null)}
                     </span>
                   </span>
@@ -576,12 +676,24 @@ export default function DichtenPage({ lang: siteLang = "de" }) {
             onKeyDown={handleKeyDown}
             placeholder={showOutline && form ? "" : "Dein erster Vers …"}
             aria-label="Dein Gedicht"
+            aria-describedby="poem-keys"
             lang={lang}
             spellCheck="false"
             autoCapitalize="sentences"
             autoCorrect="off"
             autoComplete="off"
           />
+          {spellingAt && typoAtCaret && spellingAt.start === typoStart && !hovered && (
+            <SpellingPopup
+              left={spellingAt.left}
+              top={spellingAt.top}
+              {...spellingProps(wordAtCaret)}
+              onClose={() => {
+                setSpellingAt(null);
+                areaRef.current?.focus();
+              }}
+            />
+          )}
           {hovered && (
             <WordPopup
               key={hovered.text}
@@ -595,11 +707,18 @@ export default function DichtenPage({ lang: siteLang = "de" }) {
               onSynonym={(w) => replaceRange(hovered.start, hovered.start + hovered.text.length, w)}
               onAllRhymes={() => searchFreely(hovered.text)}
               onAllSynonyms={() => openSynonyms(hovered)}
+              spelling={typoOf(hovered) && <SpellingRow {...spellingProps(hovered)} />}
             />
           )}
         </div>
 
-        <p className="poem-facts" aria-live="polite">
+        <p id="poem-keys" className="sr-only">
+          Strg und Punkt wechselt die Betonung der Silbe am Cursor. Strg und Eingabe sucht einen Reim für den Vers.
+        </p>
+        <p className="sr-only" role="status">
+          {offline ? "Das Wörterbuch ist gerade nicht erreichbar." : status}
+        </p>
+        <p className="poem-facts">
           {offline
             ? "Das Wörterbuch ist gerade nicht erreichbar. Silben und Betonung sind geschätzt."
             : facts.join(" · ")}
